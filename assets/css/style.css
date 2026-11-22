@@ -935,7 +935,7 @@ h2.sec small { font-family: var(--sans); font-size: 13px; font-weight: 400; colo
 .sp-more-h a { flex: none; font-size: 13.5px; font-weight: 600; color: var(--honey); }
 
 /* ── 관리자: 사진 ── */
-.apx-tiles { grid-template-columns: repeat(3, 1fr); margin-bottom: 14px; }
+.apx-tiles { grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
 .apx-rule { margin: 0 0 18px; line-height: 1.65; max-width: 62em; }
 .apx-cols { display: grid; gap: 22px 28px; }
 @media (min-width: 900px) { .apx-cols { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } .apx-list { position: sticky; top: 16px; } }
@@ -986,3 +986,37 @@ h2.sec small { font-family: var(--sans); font-size: 13px; font-weight: 400; colo
 .hc-up { margin-bottom: 8px; }
 .hc-up input[type="file"] { font-size: 14px; max-width: 100%; }
 .hc-photos { margin-top: 4px; }
+
+/* ── 업체 인스타그램 게시물 · 구글 지도 사진 ─────────────── */
+.sp-sns[hidden] { display: none; }
+.sp-sns > p { margin: -2px 0 12px; }
+.sns-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+.sns-i { min-width: 0; }
+.sns-i .instagram-media { margin: 0 !important; min-width: 0 !important; max-width: 100% !important; width: 100% !important; box-shadow: none !important; border: 1px solid var(--line) !important; border-radius: 10px !important; }
+.sns-i blockquote.instagram-media { display: flex; align-items: center; justify-content: center; min-height: 120px; padding: 18px; background: var(--stone); font-size: 14px; }
+.sns-i blockquote.instagram-media a { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.sns-i iframe { max-width: 100% !important; min-width: 0 !important; }
+/* 호스트센터 · 관리자 */
+.hc-sns { display: flex; gap: 8px; margin: 10px 0 12px; }
+.hc-sns input { flex: 1; min-width: 0; }
+.sns-list { list-style: none; margin: 0 0 8px; padding: 0; border-top: 1px solid var(--line); }
+.sns-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.sns-list li a { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--ink); }
+.apx-g { display: grid; gap: 10px; }
+.apx .st { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13.5px; white-space: nowrap; }
+.apx .st i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.apx .st.ok i, .apx .st.auto i { background: #3E8E5A; }
+.apx .st.check i { background: var(--lamp); }
+.apx .st.none i, .apx .st.off i { background: #C9C9C4; }
+@media (max-width: 760px) { .apx-tiles.ad-tiles { grid-template-columns: repeat(2, 1fr); } }
+.apx-bulk .form-err { display: inline; padding: 0; background: none; }
+.apx-gres { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.apx-gres li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 9px 2px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.apx-gres li small { display: block; color: var(--ink-3); }
+.apx-gres .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.apx-guse { font-size: 12.5px; color: var(--ink-2); line-height: 1.7; }
+.apx-it small .g { margin-left: 4px; }
+.apx-bulk { margin: 6px 0 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.apx-bulk h4 { margin: 0 0 6px; font-size: 15px; }
+.apx-bulk .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
+@media (max-width: 600px) { .apx-gres li { grid-template-columns: 1fr; } .apx-gres .acts { justify-content: flex-start; } }

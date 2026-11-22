@@ -10,6 +10,10 @@
    GET  /api/admin?key=KEY&what=photos&space=ID         한 지점의 사진 (숨긴 것 포함)
    GET  /api/admin?key=KEY&what=photo-summary           지점별 사진 수
    POST action: photo-add | photo-hide | photo-cover | photo-delete
+   GET  /api/admin?key=KEY&what=google                  구글 지도 연결 현황·오늘 요청 수·지점별 연결 상태
+   POST action: g-search {q} | g-auto {space_id,name,q} | g-set {space_id,place_id} | g-status {space_id,status} | g-clear {space_id}
+   GET  /api/admin?key=KEY&what=sns&space=ID            한 지점의 인스타그램 게시물 (숨긴 것 포함)
+   POST action: sns-add {space_id,url} | sns-hide {id,hidden} | sns-delete {id}
 
    POST /api/admin?key=KEY  {"action":"hide"|"unhide"|"delete","id":"p-..."}
    POST /api/admin?key=KEY  {"action":"bulk","ids":[...],"op":"hide"|"unhide"|"delete"}
@@ -21,6 +25,14 @@ import { json, bad } from '../_util.js';
 import { newHostKey } from '../host/_auth.js';
 import { kpi } from './_kpi.js';
 import { COLS as PHOTO_COLS, SPACE_ID, toPublic as photoPublic, parsePhoto, insertPhoto, makeCover } from '../_photos.js';
+import { gkey, caps, spend, usage, search, sameName, PLACE_ID, mapsLink } from '../_google.js';
+import { SNS_COLS, toPublic as snsPublic, parseInsta, insertSns } from '../_sns.js';
+
+const G_STATUS = new Set(['ok', 'auto', 'check', 'none', 'off']);
+const gUpsert = (env, spaceId, placeId, status) => env.DB.prepare(
+  `INSERT INTO gplaces (space_id, place_id, status, updated_at) VALUES (?, ?, ?, ?)
+   ON CONFLICT (space_id) DO UPDATE SET place_id = excluded.place_id, status = excluded.status, updated_at = excluded.updated_at`
+).bind(spaceId, placeId, status, new Date().toISOString()).run();
 
 const auth = (request, env) => env.ADMIN_KEY && new URL(request.url).searchParams.get('key') === env.ADMIN_KEY;
 const num = (v, d, max) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : d; };
@@ -121,6 +133,29 @@ export async function onRequestGet({ request, env }) {
     } catch {
       /* 004 마이그레이션 전 */
       return json({ ready: false, photos: [], spaces: [] });
+    }
+  }
+
+  /* ── 구글 지도 사진 연결 ── */
+  if (what === 'google') {
+    const base = { key: !!gkey(env), caps: caps(env) };
+    try {
+      const { results } = await env.DB.prepare('SELECT space_id, place_id, status, updated_at FROM gplaces').all();
+      return json({ ...base, ready: true, usage: await usage(env), rows: results.map((r) => ({ ...r, link: r.place_id ? mapsLink(r.place_id) : '' })) });
+    } catch {
+      return json({ ...base, ready: false, rows: [] });   // 005 마이그레이션 전
+    }
+  }
+
+  /* ── 인스타그램 게시물 ── */
+  if (what === 'sns') {
+    const space = p.get('space') || '';
+    if (!SPACE_ID.test(space)) return bad('지점을 골라 주세요');
+    try {
+      const { results } = await env.DB.prepare(`SELECT ${SNS_COLS} FROM sns_posts WHERE space_id = ? ORDER BY sort ASC, created_at ASC`).bind(space).all();
+      return json({ ready: true, posts: results.map((r) => ({ ...snsPublic(r), hidden: !!r.hidden })) });
+    } catch {
+      return json({ ready: false, posts: [] });
     }
   }
 
@@ -233,6 +268,51 @@ export async function onRequestPost({ request, env }) {
     await makeCover(env, row.id, row.space_id);
   } else if (b.action === 'photo-delete') {
     await env.DB.prepare('DELETE FROM photos WHERE id = ?').bind(String(b.id || '')).run();
+  } else if (b.action === 'g-search' || b.action === 'g-auto') {
+    /* 구글 지도에서 장소 찾기. 찾은 이름·주소는 화면 확인용으로만 돌려주고 저장하지 않습니다 */
+    if (!gkey(env)) return bad('구글 API 키가 없습니다. Cloudflare Pages 환경변수에 GOOGLE_MAPS_KEY 를 넣어 주세요', 503);
+    const q = String(b.q || '').trim().slice(0, 120);
+    if (!q) return bad('검색어를 넣어 주세요');
+    try {
+      if (!(await spend(env, 'search', caps(env).search))) return bad('오늘 장소 찾기 한도를 다 썼습니다. 내일 다시 하거나 GSEARCH_DAILY_CAP 을 늘려 주세요', 429);
+      const found = await search(env, q);
+      if (b.action === 'g-search') return json({ ok: true, found });
+      const space = String(b.space_id || '');
+      if (!SPACE_ID.test(space)) return bad('지점을 골라 주세요');
+      const top = found[0] || null;
+      const status = !top ? 'none' : sameName(b.name, top.name) ? 'auto' : 'check';
+      await gUpsert(env, space, top ? top.place_id : null, status);
+      return json({ ok: true, status, top, found, link: top ? mapsLink(top.place_id) : '' });
+    } catch (e) {
+      return bad(e.status ? e.message : '구글 지도 연결 기록 테이블이 없습니다. migrations/005-google-sns.sql 을 실행해 주세요', e.status || 503);
+    }
+  } else if (b.action === 'g-set') {
+    const space = String(b.space_id || ''), pid = String(b.place_id || '');
+    if (!SPACE_ID.test(space) || !PLACE_ID.test(pid)) return bad('지점이나 구글 장소가 올바르지 않습니다');
+    await gUpsert(env, space, pid, 'ok');
+    return json({ ok: true, status: 'ok', link: mapsLink(pid) });
+  } else if (b.action === 'g-status') {
+    const space = String(b.space_id || ''), st = String(b.status || '');
+    if (!SPACE_ID.test(space) || !G_STATUS.has(st)) return bad('잘못된 요청입니다');
+    const row = await env.DB.prepare('SELECT place_id FROM gplaces WHERE space_id = ?').bind(space).first();
+    if (st === 'ok' && !row?.place_id) return bad('먼저 구글 지도에서 장소를 찾아 연결해 주세요');
+    await gUpsert(env, space, row?.place_id || null, st);
+  } else if (b.action === 'g-clear') {
+    await env.DB.prepare('DELETE FROM gplaces WHERE space_id = ?').bind(String(b.space_id || '')).run();
+  } else if (b.action === 'sns-add') {
+    const space = String(b.space_id || '');
+    if (!SPACE_ID.test(space)) return bad('지점을 골라 주세요');
+    const ig = parseInsta(b.url);
+    if (!ig) return bad('인스타그램 게시물 주소가 아닙니다. 게시물의 … 메뉴 → 링크 복사로 받은 주소를 넣어 주세요');
+    try {
+      const r = await insertSns(env, space, ig.url, { by: 'admin' });
+      if (r.error) return bad(r.error);
+      return json({ ok: true, post: { ...snsPublic(r.row), hidden: false } }, 201);
+    } catch { return bad('게시물 테이블이 없습니다. migrations/005-google-sns.sql 을 실행해 주세요', 503); }
+  } else if (b.action === 'sns-hide') {
+    await env.DB.prepare('UPDATE sns_posts SET hidden = ? WHERE id = ?').bind(b.hidden ? 1 : 0, String(b.id || '')).run();
+  } else if (b.action === 'sns-delete') {
+    await env.DB.prepare('DELETE FROM sns_posts WHERE id = ?').bind(String(b.id || '')).run();
   } else if (b.action === 'comment-delete') {
     const c = await env.DB.prepare('SELECT post_id FROM comments WHERE id = ?').bind(b.id).first();
     await env.DB.batch([

@@ -19,7 +19,7 @@
     mail: '메일 링크',
     like: '가고 싶어요', unlike: '가고 싶어요 취소',
     share: '공유',
-    photo: '사진 크게 보기', map_embed: '지도 펼치기',
+    photo: '사진 크게 보기', map_embed: '지도 펼치기', sns: '인스타그램 게시물 보기',
     search: '목록 검색', filter: '목록 필터',
     test_start: '테스트 시작', test_result: '테스트 완료',
     post: `글 올림${label ? ' — ' + (POSTCAT[label] || label) : ''}`,

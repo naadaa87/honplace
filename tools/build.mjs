@@ -362,15 +362,15 @@ const siteLabel = (u) => (/instagram\.com/.test(u) ? '인스타그램' : /cafe\.
 /* 사진 출처 한 줄 — 같은 출처는 한 번만 */
 function creditLine(ps) {
   const seen = new Set();
-  const parts = [];
+  const photo = [], ill = [];
   for (const p of ps) {
     const key = `${p.credit || ''}|${p.license || ''}`;
     if (!p.credit || seen.has(key)) continue;
     seen.add(key);
     const text = esc(p.credit) + (p.license ? ` (${esc(p.license)})` : '');
-    parts.push(p.source ? `<a href="${esc(p.source)}" target="_blank" rel="noopener nofollow">${text}</a>` : text);
+    (/일러스트/.test(p.credit) ? ill : photo).push(p.source ? `<a href="${esc(p.source)}" target="_blank" rel="noopener nofollow">${text}</a>` : text);
   }
-  return parts.length ? `사진 ${parts.join(', ')}` : '';
+  return [photo.length ? `사진 ${photo.join(', ')}` : '', ill.length ? `그림 ${ill.join(', ')}` : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('<span class="sep"></span>');
 }
 
 function gallery(s) {
@@ -490,7 +490,7 @@ for (const s of spaces) {
     ld,
     head: `<meta name="keywords" content="${esc([s.name, s.area, c.label, dong ? `${dong} 혼자` : '', '혼자 가기 좋은 곳', ...(s.tags || [])].filter(Boolean).join(', '))}">`,
     body: `
-<article class="sp" data-space-id="${esc(s.id)}" data-space-name="${esc(s.name)}" data-cat="${esc(s.cat)}" data-solo="${s.solo}" data-tags="${esc((s.tags || []).slice(0, 3).join('|'))}">
+<article class="sp" data-space-id="${esc(s.id)}" data-space-name="${esc(s.name)}" data-kind="${esc(s.kind)}" data-cat="${esc(s.cat)}" data-solo="${s.solo}" data-tags="${esc((s.tags || []).slice(0, 3).join('|'))}">
 <div class="wrap sp-top">
   ${gallery(s)}
   <script type="application/json" data-photos>${JSON.stringify(ps).replace(/</g, '\\u003c')}</script>
@@ -559,6 +559,11 @@ for (const s of spaces) {
 
       ${s.notes?.length ? `<h2>알아 둘 것</h2>
       <ul>${s.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      ${s.kind === 'place' ? `<section class="sp-sns" data-sns hidden>
+        <h2>업체 인스타그램</h2>
+        <p class="muted small">이 공간이 인스타그램에 직접 올린 게시물을 그대로 불러와 보여 줍니다. 게시물의 권리는 올린 곳에 있습니다.</p>
+        <div class="sns-grid" data-sns-list></div>
+      </section>` : ''}
       ${s.tags?.length ? `<div class="tags">${s.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
 
       <h2 id="way">${s.kind === 'type' ? '가까운 곳 찾기' : '찾아가는 길'}</h2>
@@ -1208,6 +1213,7 @@ write('terms.html', shell({
   <p>게시물의 저작권은 작성자에게 있으며, 작성자는 서비스가 게시물을 서비스 내에 게시·보관하는 것을 허락합니다. 익명 게시물의 특성상 작성자 본인 확인이 어려우므로, 게시 후 수정·삭제 요청은 처리하지 못할 수 있습니다.</p>
   <h2>3-1. 사진</h2>
   <p>플레이스 페이지의 사진은 운영자가 직접 찍었거나, 누구나 쓸 수 있도록 공개된 자료(크리에이티브 커먼즈, 공공누리 등)이거나, 그 공간의 호스트가 제공한 것입니다. 사진마다 출처와 이용 조건을 함께 적습니다.</p>
+  <p>구글 지도 사진과 업체 인스타그램 게시물은 서비스가 파일을 보관하지 않고, 구글 지도와 인스타그램이 제공하는 공식 방법으로 그때그때 불러와 보여 줍니다. 사진과 게시물의 권리는 올린 사람에게 있으며, 촬영자나 게시한 곳을 함께 표시합니다. 업체가 연결을 원하지 않으면 알려 주시는 대로 바로 끊습니다.</p>
   <ul>
     <li>호스트는 직접 찍었거나 사용할 권리가 있는 사진만 올릴 수 있습니다. 올린 사진의 저작권은 호스트에게 그대로 있으며, 호스트는 서비스가 그 사진을 해당 플레이스 페이지와 목록, 검색·공유 미리보기에 쓰는 것을 허락합니다.</li>
     <li>다른 사람의 얼굴을 알아볼 수 있는 사진, 다른 곳에서 가져온 사진, 실제와 다르게 보이도록 꾸민 사진은 숨기거나 삭제할 수 있습니다.</li>
@@ -1286,7 +1292,7 @@ write('privacy.html', shell({
   <ul>
     <li><b>Cloudflare, Inc.</b> — 웹사이트 호스팅과 데이터 보관. 데이터는 국외 서버에 저장될 수 있습니다.</li>
   </ul>
-  <p>웹 글꼴은 외부 CDN에서 불러오며, 지도 버튼은 외부 지도 서비스로 연결됩니다. 플레이스 페이지의 ‘여기에 지도 펼치기’는 누른 뒤에만 구글 지도를 페이지 안에 불러옵니다. 일부 사진은 위키미디어 공용 같은 외부 서버에서 불러오며, 이때 보고 있던 페이지 주소는 함께 보내지 않습니다. 각 서비스의 개인정보 처리는 해당 서비스의 방침을 따릅니다. 광고 추적 도구는 사용하지 않습니다.</p>
+  <p>웹 글꼴은 외부 CDN에서 불러오며, 지도 버튼은 외부 지도 서비스로 연결됩니다. 플레이스 페이지의 ‘여기에 지도 펼치기’는 누른 뒤에만 구글 지도를 페이지 안에 불러옵니다. 일부 사진은 위키미디어 공용 같은 외부 서버에서 불러오며, 이때 보고 있던 페이지 주소는 함께 보내지 않습니다. 플레이스 페이지의 구글 지도 사진은 구글 서버에서 불러오고, ‘업체 인스타그램’ 게시물은 그 칸이 화면에 가까워질 때 인스타그램(Meta) 서버에서 불러옵니다. 이때 해당 회사가 브라우저 정보(IP 주소 등)를 받을 수 있습니다. 각 서비스의 개인정보 처리는 해당 서비스의 방침을 따릅니다. 광고 추적 도구는 사용하지 않습니다.</p>
 
   <h2>5. 파기</h2>
   <p>보유 기간이 지나거나 처리 목적이 달성된 개인정보는 지체 없이 파기합니다. 전자적 파일은 복구할 수 없는 방법으로 삭제합니다.</p>

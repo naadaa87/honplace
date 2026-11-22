@@ -114,12 +114,16 @@
   }
 
   /* ── 사진 ────────────────────────────── */
-  let photos = [], photoLimit = 8;
+  let photos = [], photoLimit = 8, sns = [], snsLimit = 6, snsReady = true;
   async function loadPhotos() {
     const body = H.qs('[data-hc-body]', mainEl);
     try {
-      const r = await call('/api/host/photos');
+      const [r, s] = await Promise.all([
+        call('/api/host/photos'),
+        call('/api/host/sns').catch(() => ({ posts: [], ready: false }))
+      ]);
       photos = r.photos || []; photoLimit = r.limit || 8;
+      sns = s.posts || []; snsLimit = s.limit || 6; snsReady = s.ready !== false;
     } catch (ex) {
       body.innerHTML = `<div class="ad-err">${H.esc(ex.message)}</div>`; return;
     }
@@ -160,6 +164,18 @@
                 <span class="apx-act">${i === 0 || p.hidden ? '' : '<button type="button" class="linkbtn" data-cover>대표로</button>'}<button type="button" class="linkbtn" data-del>지우기</button></span>
               </figcaption>
             </figure>`).join('')}</div>` : '<p class="muted small">아직 올린 사진이 없습니다. 첫 사진이 공간 페이지와 목록 카드의 대표 사진이 됩니다.</p>'}
+
+          ${h.space_id && snsReady ? `
+          <h2 class="sec">인스타그램 게시물 <small>${sns.length} / ${snsLimit}개</small></h2>
+          <p class="muted small">가게 인스타그램에 올린 게시물 주소를 넣으면 공간 페이지에 그 게시물을 그대로 보여 줍니다. 사진을 다시 올리지 않아도 됩니다. 주소는 게시물의 … 메뉴 → 링크 복사로 받을 수 있습니다.</p>
+          <form class="hc-sns" data-sns-form>
+            <input type="url" name="url" placeholder="https://www.instagram.com/p/…" aria-label="인스타그램 게시물 주소" required ${sns.length >= snsLimit ? 'disabled' : ''}>
+            <button class="btn sm" type="submit" ${sns.length >= snsLimit ? 'disabled' : ''}>넣기</button>
+          </form>
+          ${sns.length ? `<ul class="sns-list">${sns.map((p) => `
+            <li data-sn="${H.esc(p.id)}"><a href="${H.esc(p.url)}" target="_blank" rel="noopener">${H.esc(p.url.replace('https://www.', ''))}</a>
+              ${p.hidden ? '<i class="tag">운영자가 숨김</i>' : ''}
+              ${p.mine ? '<button type="button" class="linkbtn" data-sn-del>빼기</button>' : '<span class="muted small">운영자가 넣음</span>'}</li>`).join('')}</ul>` : ''}` : ''}
         </div>
 
         <aside class="hc-aside">
@@ -194,7 +210,25 @@
       paintPhotos();
       if (fails.length) { const m = H.qs('[data-photo-msg]', mainEl); if (m) m.textContent = fails.join(' / '); }
     });
+    const sf = H.qs('[data-sns-form]', body);
+    if (sf) sf.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = sf.querySelector('button'); btn.disabled = true;
+      try {
+        const r = await call('/api/host/sns', { method: 'POST', body: JSON.stringify({ url: sf.url.value.trim() }) });
+        sns.push(r.post); H.toast('넣었습니다. 공간 페이지에 1분 안에 보입니다'); paintPhotos();
+      } catch (ex) { btn.disabled = false; H.toast(ex.message); }
+    });
     body.onclick = async (e) => {
+      const sn = e.target.closest('[data-sn-del]');
+      if (sn) {
+        const id = sn.closest('[data-sn]').dataset.sn;
+        try {
+          await call('/api/host/sns?id=' + encodeURIComponent(id), { method: 'DELETE' });
+          sns = sns.filter((x) => x.id !== id); H.toast('뺐습니다'); paintPhotos();
+        } catch (ex) { H.toast(ex.message); }
+        return;
+      }
       const fig = e.target.closest('[data-ph]'); if (!fig) return;
       const id = fig.dataset.ph;
       try {
