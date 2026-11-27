@@ -23,6 +23,10 @@ data/magazine.json     매거진 글
 data/landing.json      분류·지역 페이지의 소개 글과 자주 묻는 것
 data/test.json         혼자력 테스트 문항·결과 유형·채점표
 data/prompts.json      게시판 '오늘의 질문' 목록
+data/seo.json          검색 설정 — 소유 확인 코드, IndexNow 키, 분류별 검색어 (아래 6)
+data/picks.json        상황별 모음 (밤늦게, 비 오는 날, 돈 없이 …)
+data/words.json        혼자 사전 (혼밥·혼술·다찌·타치노미 … 뜻풀이)
+data/lastmod.json      페이지별 마지막 수정일 (빌드가 자동으로 씀, 손대지 않음)
 tools/build.mjs        생성기
 tools/shell.mjs        공통 <head>·헤더·푸터 템플릿
 
@@ -31,6 +35,9 @@ spaces.html            플레이스 전체 목록
 place/<id>.html        플레이스 상세 (검색 노출의 핵심)
 c/<분류>.html           분류별 모음
 area/<지역>.html        동네별 모음
+area/<지역>/<분류>.html 동네×종류 비교 (예: /area/seoul-mapo/honsul, 실제 가게 4곳 이상일 때)
+pick.html, pick/<id>.html 상황별 모음
+words.html             혼자 사전
 guide.html             혼자 하는 법 목차
 guide/<id>.html        개별 안내 글
 magazine.html          매거진 목차
@@ -41,7 +48,8 @@ test/result/<유형>.html 테스트 결과 페이지 (5종)
 host.html              호스트 등록 신청
 host/center.html       호스트센터 (인증 호스트 전용, 검색 제외)
 admin.html             관리자
-sitemap.xml / rss.xml / robots.txt / _redirects / _headers
+sitemap.xml / rss.xml / robots.txt / llms.txt / llms-full.txt / _redirects / _headers
+<IndexNow 키>.txt      IndexNow 소유 확인 파일 (지우지 않음)
 functions/api/         Cloudflare Pages Functions (게시판·제보·호스트·호스트센터·사진·통계·관리 API)
 schema.sql             D1 테이블 + 초기 글 (새로 만들 때)
 migrations/            이미 있는 D1 에 열을 추가할 때 실행하는 SQL
@@ -179,7 +187,7 @@ node tools/build.mjs
 
 Node가 설치된 환경이면 어디서든 됩니다. 실행하면 `생성 완료 — N개 파일` 이 찍히고, 바뀐 HTML을 커밋하면 Cloudflare Pages가 1~2분 뒤 자동 배포합니다.
 
-빌드는 **더 이상 데이터에 없는 페이지를 자동으로 지웁니다.** 폐업한 곳을 `spaces.json` 에서 빼고 빌드하면 그 페이지(`/place/<id>`)도 함께 사라집니다. 지워진 항목이 있으면 `정리 — 삭제된 페이지 N개` 가 먼저 찍힙니다. 정리 대상은 `place/` `c/` `area/` `guide/` `magazine/` 폴더의 HTML 뿐이고, 그 밖의 파일은 건드리지 않습니다.
+빌드는 **더 이상 데이터에 없는 페이지를 자동으로 지웁니다.** 폐업한 곳을 `spaces.json` 에서 빼고 빌드하면 그 페이지(`/place/<id>`)도 함께 사라집니다. 지워진 항목이 있으면 `정리 — 삭제된 페이지 N개` 가 먼저 찍힙니다. 정리 대상은 `place/` `c/` `area/`(동네×종류 하위 폴더 포함) `pick/` `guide/` `magazine/` 폴더의 HTML 뿐이고, 그 밖의 파일은 건드리지 않습니다.
 
 > 빌드를 돌릴 수 없는 환경이라면, 데이터만 고쳐서 커밋해도 목록·필터·검색에는 반영됩니다. 다만 새 플레이스의 전용 페이지(`/place/<id>`)는 빌드를 해야 생기고, 지운 항목의 페이지도 빌드를 해야 없어집니다.
 
@@ -222,6 +230,7 @@ Node가 설치된 환경이면 어디서든 됩니다. 실행하면 `생성 완�
 | 호스트 | 호스트 등록 신청 심사, 지도·사업자 조회, 승인·반려, **호스트 키 발급·복사·재발급**, 안내 메일 열기, 등록용 JSON 복사 |
 | 플레이스 | 등록 현황, spaces.json 편집·검사·내려받기 |
 | **사진** | 지점별 사진 올리기, 위키미디어 공용에서 찾아 등록, 대표 사진 지정·숨기기·삭제. 위 2-1 참고 |
+| **검색 노출** | 검색에 내놓은 페이지 수, 최근 바뀐 페이지, 네이버·구글·빙·다음 등록 현황, **바뀐 주소 알리기(IndexNow)**. 아래 6 참고 |
 | 도움말 | 운영에서 자주 하는 일 정리 |
 
 삭제는 되돌릴 수 없습니다. 애매하면 숨기기를 쓰세요.
@@ -279,46 +288,73 @@ https://honplace.com/test?utm_source=blog&utm_campaign=test_review
 | `GET/POST /api/like` | 가고 싶어요 수 조회 / 누르기·취소 |
 | `GET /api/admin?what=kpi&days=7` | KPI 집계 (`from`·`to` 로 기간 지정). 코드는 `functions/api/admin/_kpi.js` |
 
-## 6. 검색 노출(SEO) 설정
+## 6. 검색 노출(SEO·AEO·GEO)
 
 정식 주소는 **`https://honplace.com`** 입니다. 모든 canonical·og:url·sitemap·rss·구조화 데이터가 이 주소를 기준으로 생성됩니다.
 
-**네이버 — 소유 확인 태그 반영 완료**
+검색 관련 설정은 **`data/seo.json` 한 파일**에 모았습니다. 고친 뒤 빌드하면 전 페이지에 반영됩니다.
 
-`tools/shell.mjs` 에 아래 태그가 들어가 있고, 빌드된 모든 페이지의 `<head>` 에 출력됩니다.
+| 항목 | 하는 일 |
+|---|---|
+| `verify.naver` | 네이버 소유 확인 코드 (반영 완료) |
+| `verify.google` | 구글 서치콘솔 ‘HTML 태그’ 방식의 content 값. 넣고 빌드하면 모든 페이지 `<head>` 에 들어갑니다 |
+| `verify.bing` | 빙 웹마스터 도구의 `msvalidate.01` 값 (서치콘솔에서 가져오기를 쓰면 비워 둬도 됩니다) |
+| `verify.daum` | 다음 웹마스터도구 PIN. 넣으면 robots.txt 에 `#DaumWebMasterTool:` 줄이 생깁니다 |
+| `indexnowKey` | 바뀐 주소를 빙·네이버에 바로 알리는 IndexNow 키. 같은 이름의 `.txt` 파일이 사이트 맨 위에 자동으로 만들어집니다. 바꾸지 마세요 |
+| `categories` | 분류별 검색어. 분류 페이지 제목·설명·H1 과 동네×종류 페이지 이름에 쓰입니다 (`{n}` 은 곳 수) |
 
-```html
-<meta name="naver-site-verification" content="0efe77b67518e410ae0edd3bf246b4ef150bd949">
-```
+### 검색엔진 등록 — 처음 한 번
 
-서치어드바이저에서 **소유확인** 버튼을 누르면 통과합니다.
+관리자 화면 **검색 노출** 탭에 현재 상태와 바로가기가 있습니다.
 
-> 서치어드바이저에 `http://honplace.com` 으로 등록되어 있다면, 확인이 끝난 뒤 `https://honplace.com` 도 따로 등록해 두세요. 네이버는 http 와 https 를 다른 사이트로 봅니다. 실제 서비스는 https 이므로 https 쪽에 사이트맵을 넣어야 수집이 제대로 됩니다.
+1. **네이버** — [서치어드바이저](https://searchadvisor.naver.com/) → 요청 → 사이트맵 제출 `https://honplace.com/sitemap.xml`, RSS 제출 `https://honplace.com/rss.xml`. 네이버는 http 와 https 를 다른 사이트로 보므로 **https** 쪽에 등록합니다.
+2. **구글** — [서치콘솔](https://search.google.com/search-console)에 ‘URL 접두어’로 `https://honplace.com` 추가 → HTML 태그 값을 `verify.google` 에 넣고 빌드·배포 → 확인 → Sitemaps 에 `sitemap.xml` 제출.
+3. **빙** — [빙 웹마스터 도구](https://www.bing.com/webmasters)에서 ‘서치콘솔에서 가져오기’. 빙 색인은 ChatGPT 검색 등 AI 검색의 바탕으로도 쓰입니다.
+4. **다음** — [다음 웹마스터도구](https://webmaster.daum.net/)에 사이트 등록 → 받은 PIN 을 `verify.daum` 에 넣고 빌드.
 
-**구글**
+### 페이지를 고친 뒤 — 매번
 
-서치콘솔에 `honplace.com` 을 등록하고 받은 코드를 `tools/shell.mjs` 의 주석 처리된 `google-site-verification` 줄에 넣고 주석을 푼 뒤 빌드합니다.
+빌드·배포가 끝나면 관리자 **검색 노출** 탭에서 **‘최근 7일 바뀐 주소 알리기’** 를 누릅니다. 빙과 네이버가 IndexNow 로 바로 받아 갑니다(API: `POST /api/admin/indexnow`). 구글은 IndexNow 를 쓰지 않아 사이트맵의 `lastmod` 를 보고 다시 가져갑니다.
 
-**사이트맵 제출**
+### 수정일(lastmod) 기록
 
-두 곳 모두 아래를 제출합니다. 네이버는 RSS도 함께 받습니다.
+빌드는 페이지마다 제목·설명·본문의 지문을 `data/lastmod.json` 에 남깁니다. **내용이 실제로 바뀐 페이지만** 날짜가 오늘로 바뀌고, 나머지는 예전 날짜를 그대로 씁니다. 이 날짜가 sitemap 의 `lastmod`, 구조화 데이터의 `dateModified`, 관리자 ‘최근 바뀐 페이지’에 함께 쓰입니다. 이 파일은 손으로 고치지 말고 빌드 결과와 함께 커밋하세요.
 
-- `https://honplace.com/sitemap.xml` — 전체 페이지
-- `https://honplace.com/rss.xml` — 매거진 (네이버)
+### 검색어별로 만들어지는 페이지
+
+| 주소 | 내용 | 만들어지는 조건 |
+|---|---|---|
+| `/c/<분류>` | ‘혼술하기 좋은 곳’처럼 검색어 그대로의 제목, 짧은 답, 동네별 바로가기, 자주 묻는 것 | 항상 |
+| `/area/<동네>` | 동네별 모음과 짧은 답 | 항상 |
+| `/area/<동네>/<분류>` | ‘마포·홍대·연남 혼술하기 좋은 곳’ — 비교표(혼자 지수·대화·비용·시간·자리)와 자주 묻는 것 | 그 동네에 실제 가게가 **4곳 이상**일 때만 |
+| `/pick/<상황>` | 밤늦게, 비 오는 날, 돈 없이, 카운터석, 혼영, 책, 음악, 혼행, 처음 혼자, 이야기 | 맞는 곳이 **6곳 이상**일 때만. 내용은 `data/picks.json` |
+| `/words` | 혼자 사전 — 혼밥·혼술·혼코노·다찌·타치노미 같은 말의 뜻. 내용은 `data/words.json` | 항상 |
+
+곳 수가 적은 조합을 억지로 페이지로 만들면 구글이 ‘내용 없는 대량 페이지’로 보고 사이트 전체 평가를 낮출 수 있어서 기준을 두었습니다. 플레이스가 늘면 조건을 넘는 조합이 빌드 때 자동으로 생깁니다.
+
+### AI 검색(AEO·GEO)을 위해 들어간 것
+
+- **짧게 답하면** — 분류·동네·상황별 페이지와 플레이스 상세 맨 위에 질문에 바로 답하는 두세 문장. AI 요약과 네이버 AI 브리핑이 가져가기 좋은 형태입니다
+- **자주 묻는 것** — 실제 데이터에서 만든 질문과 답 + FAQPage 구조화 데이터
+- **비교표** — 동네×종류 페이지의 표 (표는 AI 답변이 그대로 인용하기 쉬운 형태)
+- **가이드 ‘핵심만’ 요약**(`data/guides.json` 의 `summary`)과 긴 글의 목차
+- 플레이스마다 업종에 맞는 구조화 데이터(음식점·바·도서관·서점·영화관·미술관·공연장·찜질방·공원 등)와 혼자 지수·대화 온도 값
+- `llms.txt`(사이트 안내)와 `llms-full.txt`(전체 플레이스 요약). 구글은 이 파일을 쓰지 않는다고 밝혔지만 일부 AI 도구가 읽습니다
+
+### 이미 적용되어 있는 것
+
+- 페이지마다 고유한 `<title>`, `description`, `canonical`
+- 구조화 데이터 — Organization(운영사·사업자 정보 포함), WebSite, BreadcrumbList, ItemList, CollectionPage, FAQPage, Article, DefinedTermSet, 업종별 LocalBusiness
+- 빵부스러기 내비게이션과 촘촘한 내부 링크 (플레이스 ↔ 분류 ↔ 동네 ↔ 동네×종류 ↔ 상황별 ↔ 글), 푸터 ‘많이 찾는 모음’
+- 목록을 빌드 시점에 HTML로 그려 두어 크롤러가 자바스크립트 없이 읽을 수 있음
+- sitemap.xml(수정일 정확히), RSS(매거진·하는 법·상황별, 네이버 제출용), robots.txt(전체 한 묶음, 사이트맵 두 개 안내)
+- 글꼴을 화면 그리기를 막지 않게 불러오고, CSS·JS 주소에 버전 값을 붙여 바뀐 파일이 바로 적용됨
 
 ### 주소를 또 바꾸게 되면
 
-`tools/shell.mjs` 의 `SITE` 상수 한 줄만 고치고 `node tools/build.mjs` 를 실행하면 전 페이지에 반영됩니다. 단, **실제로 열리는 주소인지 먼저 확인**해야 합니다. 열리지 않는 주소로 바꾸면 모든 페이지의 canonical 이 없는 곳을 가리켜 검색에서 사라질 수 있습니다.
+`tools/shell.mjs` 의 `SITE` 상수와 `functions/api/admin/indexnow.js` 의 `SITE` 를 함께 고치고 빌드합니다. 단, **실제로 열리는 주소인지 먼저 확인**해야 합니다. 열리지 않는 주소로 바꾸면 모든 페이지의 canonical 이 없는 곳을 가리켜 검색에서 사라질 수 있습니다.
 
 `pages.dev` 로 들어온 접속을 정식 주소로 보내는 규칙은 `_redirects` 에 들어 있고, 이 역시 `SITE` 값을 따라갑니다.
-
-이미 적용되어 있는 것:
-
-- 페이지마다 고유한 `<title>`, `description`, `canonical`
-- 구조화 데이터 — Organization, WebSite, ItemList, LocalBusiness, Article, FAQPage, BreadcrumbList
-- 빵부스러기 내비게이션과 촘촘한 내부 링크 (플레이스 ↔ 분류 ↔ 동네 ↔ 매거진)
-- 목록을 빌드 시점에 HTML로 그려 두어 크롤러가 자바스크립트 없이 읽을 수 있음
-- sitemap.xml 자동 생성, robots.txt (네이버 Yeti·구글·다음 명시), RSS
 
 ## 7. 호스트 등록과 호스트센터
 

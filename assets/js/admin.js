@@ -49,6 +49,7 @@
     ['hosts', '호스트'],
     ['places', '플레이스'],
     ['photos', '사진'],
+    ['search', '검색 노출'],
     ['help', '도움말']
   ];
   function frame(inner, badge = {}) {
@@ -516,6 +517,87 @@
     };
   }
 
+  /* ── 검색 노출 ───────────────────────── */
+  const SITE = 'https://honplace.com';
+  const getJson = async (p) => { const r = await fetch(p, { cache: 'no-store' }); if (!r.ok) throw new Error(p + ' 을 읽지 못했습니다'); return r.json(); };
+  async function viewSearch() {
+    const [seo, lm] = await Promise.all([getJson('/data/seo.json'), getJson('/data/lastmod.json')]);
+    cache.lm = lm; cache.seo = seo;
+    const paths = Object.keys(lm);
+    const since = (days) => new Date(Date.now() + 9 * 3600e3 - days * 864e5).toISOString().slice(0, 10);
+    const recent = paths.filter((p) => lm[p].d >= since(7)).sort((a, b) => lm[b].d.localeCompare(lm[a].d));
+    const last = paths.reduce((m, p) => (lm[p].d > m ? lm[p].d : m), '');
+    const kinds = [['/place/', '플레이스'], ['/area/', '동네'], ['/c/', '분류'], ['/pick', '상황별'], ['/guide', '하는 법'], ['/magazine', '매거진']];
+    const v = seo.verify || {};
+    const tile = (label, val, note = '') => `<div class="ad-tile"><small>${label}</small><b>${val}</b>${note ? `<span>${note}</span>` : ''}</div>`;
+    const okv = (x) => (x ? '<span class="ad-ok">등록됨</span>' : '<span class="ad-warn">비어 있음</span>');
+    return `
+      <div class="ad-tiles">
+        ${tile('검색에 내놓은 페이지', paths.length, kinds.map(([k, l]) => `${l} ${paths.filter((p) => p.startsWith(k)).length}`).join(' · '))}
+        ${tile('최근 7일 바뀐 페이지', recent.length, last ? `마지막으로 바뀐 날 ${last}` : '')}
+        ${tile('사이트맵 · RSS', '2개', '/sitemap.xml · /rss.xml')}
+      </div>
+
+      <h2 class="ad-h">바뀐 주소를 검색엔진에 알리기</h2>
+      <p class="muted small" style="margin:0 0 12px">새 플레이스를 넣거나 글을 고친 뒤 빌드·배포가 끝나면 눌러 주세요. 빙과 네이버가 IndexNow 로 바로 받아 갑니다. 구글은 이 방식을 쓰지 않아 사이트맵으로 알아서 가져갑니다. 바뀌지 않은 주소를 자주 보내면 무시될 수 있으니, ‘전체 알리기’는 처음 한 번이나 주소 구조를 바꿨을 때만 쓰세요.</p>
+      <div class="ad-filters">
+        <button class="btn lamp sm" data-inow="recent" ${recent.length ? '' : 'disabled'}>최근 7일 바뀐 주소 알리기 (${recent.length}개)</button>
+        <button class="btn ghost sm" data-inow="all">전체 알리기 (${paths.length}개)</button>
+      </div>
+      <div class="ad-filters">
+        <input type="search" data-inow-url placeholder="주소 하나만 알리기 — 예: /place/okdongsik" aria-label="알릴 주소">
+        <button class="btn ghost sm" data-inow="urls">이 주소 알리기</button>
+      </div>
+      <div data-inow-out></div>
+
+      <h2 class="ad-h">검색엔진 등록 현황</h2>
+      <table class="ad-table"><thead><tr><th>검색엔진</th><th>소유 확인 코드</th><th>할 일</th></tr></thead><tbody>
+        <tr><td><b>네이버</b></td><td>${okv(v.naver)}</td><td><a href="https://searchadvisor.naver.com/console/board" target="_blank" rel="noopener">서치어드바이저</a> → 요청 → 사이트맵 제출에 <code>${SITE}/sitemap.xml</code>, RSS 제출에 <code>${SITE}/rss.xml</code>. 한 번만 하면 됩니다.</td></tr>
+        <tr><td><b>구글</b></td><td>${okv(v.google)}</td><td><a href="https://search.google.com/search-console" target="_blank" rel="noopener">서치 콘솔</a>에서 ‘URL 접두어’로 ${SITE} 추가 → HTML 태그 방식의 content 값을 <code>data/seo.json</code> 의 <code>verify.google</code> 에 넣고 빌드 → 확인 → Sitemaps 에 <code>sitemap.xml</code> 제출.</td></tr>
+        <tr><td><b>빙</b></td><td>${okv(v.bing)}</td><td><a href="https://www.bing.com/webmasters" target="_blank" rel="noopener">빙 웹마스터 도구</a>에서 ‘서치 콘솔에서 가져오기’를 누르면 구글 설정을 그대로 가져옵니다. 빙은 ChatGPT 검색의 바탕이기도 합니다.</td></tr>
+        <tr><td><b>다음</b></td><td>${okv(v.daum)}</td><td><a href="https://webmaster.daum.net/" target="_blank" rel="noopener">다음 웹마스터도구</a>에서 사이트를 등록하고 받은 PIN 코드를 <code>data/seo.json</code> 의 <code>verify.daum</code> 에 넣고 빌드하면 robots.txt 에 들어갑니다.</td></tr>
+      </tbody></table>
+
+      <h2 class="ad-h">확인용 바로가기</h2>
+      <ul class="ad-ul">
+        <li><a href="/sitemap.xml" target="_blank" rel="noopener">sitemap.xml</a> · <a href="/rss.xml" target="_blank" rel="noopener">rss.xml</a> · <a href="/robots.txt" target="_blank" rel="noopener">robots.txt</a> · <a href="/llms.txt" target="_blank" rel="noopener">llms.txt</a></li>
+        <li><a href="https://search.google.com/test/rich-results?url=${encodeURIComponent(SITE + '/c/honsul')}" target="_blank" rel="noopener">구글 리치 결과 테스트</a> — 자주 묻는 것(FAQ)·목록·장소 정보가 제대로 읽히는지 봅니다.</li>
+        <li><a href="https://searchadvisor.naver.com/tools/webmaster" target="_blank" rel="noopener">네이버 웹 페이지 최적화 검사</a> — 주소를 넣으면 제목·설명·이미지가 잘 읽히는지 알려 줍니다.</li>
+        <li>네이버에서 <code>site:honplace.com</code>, 구글에서 <code>site:honplace.com</code> 을 검색하면 실제로 들어간 페이지 수를 볼 수 있습니다.</li>
+      </ul>
+
+      <h2 class="ad-h">최근 7일 바뀐 페이지</h2>
+      ${recent.length ? `<table class="ad-table"><tbody>${recent.slice(0, 40).map((p) => `<tr><td><a href="${p}" target="_blank" rel="noopener">${H.esc(p)}</a></td><td class="r ad-when">${lm[p].d}</td></tr>`).join('')}</tbody></table>${recent.length > 40 ? `<p class="muted small">외 ${recent.length - 40}개</p>` : ''}` : '<p class="muted small">최근 7일 동안 바뀐 페이지가 없습니다.</p>'}`;
+  }
+  function bindSearch() {
+    const out = H.qs('[data-inow-out]');
+    H.qsa('[data-inow]').forEach((b) => b.onclick = async () => {
+      const scope = b.dataset.inow;
+      const body = { scope };
+      if (scope === 'recent') body.days = 7;
+      if (scope === 'urls') {
+        const v = H.qs('[data-inow-url]').value.trim();
+        if (!v) return H.toast('알릴 주소를 넣어 주세요');
+        body.urls = [v];
+      }
+      if (scope === 'all' && !confirm(`검색에 내놓은 페이지 ${Object.keys(cache.lm || {}).length}개를 모두 알립니다. 처음 한 번이나 주소 구조를 바꿨을 때만 쓰세요.`)) return;
+      b.disabled = true;
+      out.innerHTML = '<p class="muted small">보내는 중…</p>';
+      try {
+        const r = await fetch('/api/admin/indexnow?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || '보내지 못했습니다');
+        if (!j.sent) { out.innerHTML = `<p class="muted small">${H.esc(j.note || '보낼 주소가 없습니다')}</p>`; return; }
+        out.innerHTML = `<div class="ad-card"><div class="ad-card-h"><b>${j.sent}개 주소를 보냈습니다</b></div>
+          <table class="ad-table"><tbody>${j.results.map((x) => `<tr><td>${H.esc(x.name)}</td><td>${x.ok ? '<span class="ad-ok">접수</span>' : '<span class="ad-warn">실패</span>'}</td><td class="muted small">${x.status || '-'} · ${H.esc(x.meaning)}</td></tr>`).join('')}</tbody></table>
+          <p class="muted small" style="margin:10px 0 0">처음 보낸 날에는 키 확인 때문에 202(확인 중)가 나올 수 있습니다. 403이 나오면 배포가 끝났는지, <a href="/${H.esc(cache.seo?.indexnowKey || '')}.txt" target="_blank" rel="noopener">키 파일</a>이 열리는지 확인해 주세요.</p></div>`;
+        H.toast('보냈습니다');
+      } catch (e) {
+        out.innerHTML = `<div class="ad-err">${H.esc(e.message)}</div>`;
+      } finally { b.disabled = false; }
+    });
+  }
+
   /* ── 도움말 ───────────────────────────── */
   function viewHelp() {
     return `
@@ -529,6 +611,7 @@
         <tr><td><b>제보</b></td><td>방문자가 보낸 플레이스 제보와 정보 수정 제안. 처리 상태를 바꾸고 등록용 JSON 조각을 복사할 수 있습니다</td></tr>
         <tr><td><b>호스트</b></td><td>공간 운영자의 등록 신청 심사. 지도·사업자 조회로 실재 확인 후 승인·반려. 승인하면 호스트 키가 생기고, 키를 보내 주면 호스트가 /host/center 에서 직접 안내를 고치고 후기에 답합니다</td></tr>
         <tr><td><b>플레이스</b></td><td>등록 현황 확인과 spaces.json 편집·내려받기</td></tr>
+        <tr><td><b>검색 노출</b></td><td>검색에 내놓은 페이지 수와 최근 바뀐 페이지, 네이버·구글·빙·다음 등록 현황. 빌드·배포 뒤 ‘최근 7일 바뀐 주소 알리기’를 누르면 빙과 네이버에 바로 알립니다</td></tr>
       </tbody></table>
 
       <h2 class="ad-h">운영에서 자주 하는 일</h2>
@@ -537,7 +620,7 @@
         <li><b>신고가 있으면</b> — 신고 탭에서 내용을 읽고 숨기기 또는 복구를 누릅니다. 명백한 광고·비방은 삭제합니다.</li>
         <li><b>제보가 쌓이면</b> — 제보 탭에서 지도로 실재를 확인하고, 쓸 만하면 JSON 조각을 복사해 플레이스 탭에서 붙여 넣습니다.</li>
         <li><b>호스트 신청이 오면</b> — 호스트 탭에서 지도와 사업자 조회로 실재하는 공간인지 확인하고, 맞으면 인증 승인합니다. 카드에 생긴 호스트 키를 ‘안내 메일 열기’로 신청자에게 보내 주세요. 호스트가 호스트센터에서 안내를 저장하면 공간 페이지에 바로 보입니다. 검색엔진용 고정본까지 맞추려면 ‘spaces.json 조각 복사’로 플레이스 탭 항목에도 넣고 빌드합니다. 키를 잃어버렸다고 하면 ‘재발급’을 누르면 됩니다.</li>
-        <li><b>플레이스를 늘리면</b> — spaces.json 을 내려받아 깃허브에 덮어쓰고, 저장소에서 빌드를 한 번 돌립니다.</li>
+        <li><b>플레이스를 늘리면</b> — spaces.json 을 내려받아 깃허브에 덮어쓰고, 저장소에서 빌드를 한 번 돌립니다. 배포가 끝나면 검색 노출 탭에서 ‘최근 7일 바뀐 주소 알리기’를 누릅니다.</li>
       </ol>
 
       <h2 class="ad-h">주의</h2>
@@ -568,6 +651,7 @@
       else if (tab === 'subs') { setBody(await viewSubs()); bindSubs(); }
       else if (tab === 'hosts') { setBody(await viewHosts()); bindHosts(); }
       else if (tab === 'places') { setBody(await viewPlaces()); bindPlaces(); }
+      else if (tab === 'search') { setBody(await viewSearch()); bindSearch(); }
       else setBody(viewHelp());
     } catch (e) {
       if (/권한/.test(e.message)) return login('키가 맞지 않습니다');

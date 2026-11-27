@@ -1,5 +1,19 @@
 /* 혼플 — 공통 셸 템플릿
    모든 페이지의 <head>, 헤더, 푸터, 탭바를 한 곳에서 만듭니다. */
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+
+/* CSS·JS 파일 내용이 바뀌면 주소 뒤 ?v= 값이 바뀌어, 방문자 브라우저에 남은 예전 파일 대신 새 파일을 받습니다. */
+const ASSET_ROOT = new URL('../assets/', import.meta.url);
+const VER = new Map();
+const AV = (rel) => {
+  if (!VER.has(rel)) {
+    try { VER.set(rel, createHash('sha1').update(fs.readFileSync(new URL(rel, ASSET_ROOT))).digest('hex').slice(0, 8)); }
+    catch { VER.set(rel, ''); }
+  }
+  const v = VER.get(rel);
+  return `/assets/${rel}${v ? `?v=${v}` : ''}`;
+};
 
 /* 사이트의 정식 주소. canonical·og:url·sitemap·rss·JSON-LD 가 모두 이 값을 씁니다.
    주소를 바꿀 때는 이 한 줄만 고치고 `node tools/build.mjs` 를 실행하면
@@ -25,6 +39,38 @@ export const BIZ = {
   privacyOfficer: '최시준',
   opened: '2025년 1월 2일'
 };
+/* 검색 설정(data/seo.json) — build.mjs 가 setSeo() 로 넘겨 줍니다 */
+let SEO = { verify: {} };
+export const setSeo = (x) => { if (x) SEO = x; };
+
+/* 페이지별 마지막 수정일 (data/lastmod.json)
+   제목·설명·본문이 바뀐 날에만 날짜가 바뀝니다. 사이트맵 lastmod, 글의 dateModified 가 이 값을 씁니다.
+   (매번 오늘 날짜를 찍으면 검색엔진이 lastmod 를 믿지 않게 됩니다) */
+let LASTMOD = {};
+export const pageLog = [];
+export const setLastmod = (store) => { LASTMOD = store || {}; };
+export const getLastmod = () => LASTMOD;
+export const TODAY = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+function stamp(path, ...parts) {
+  const h = createHash('sha1').update(parts.join('\u0000')).digest('hex').slice(0, 16);
+  const cur = LASTMOD[path];
+  if (cur && cur.h === h) return cur.d;
+  LASTMOD[path] = { h, d: TODAY, p: cur?.p || TODAY };   // p: 처음 만든 날
+  return TODAY;
+}
+/* 처음 만든 날 (가이드처럼 날짜가 따로 없는 글의 datePublished) */
+export const firstSeen = (path) => LASTMOD[path]?.p || TODAY;
+/* JSON-LD 안의 '@lastmod' 를 실제 날짜로 */
+const fillDates = (v, d) => {
+  if (Array.isArray(v)) return v.map((x) => fillDates(x, d));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillDates(x, d)]));
+  return v === '@lastmod' ? d : v;
+};
+
+/* 푸터의 ‘많이 찾는 모음’ 링크 — build.mjs 가 채웁니다 */
+let FOOT = [];
+export const setFootLinks = (x) => { FOOT = x || []; };
+
 export const ICON = (id, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="/assets/img/icons.svg#${id}"></use></svg>`;
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,14 +82,25 @@ const orgLd = {
   name: BRAND,
   alternateName: ['혼플', 'honplace', '혼자 가기 좋은 플레이스'],
   url: SITE + '/',
-  logo: SITE + '/assets/img/og.png',
-  description: '혼자 가기 좋은 플레이스를 모으고, 혼자 지수와 대화 온도로 고를 수 있게 정리하는 서비스입니다.'
+  logo: { '@type': 'ImageObject', url: SITE + '/assets/img/og.png', width: 1200, height: 630 },
+  description: '혼자 가기 좋은 플레이스를 모으고, 혼자 지수와 대화 온도로 고를 수 있게 정리하는 서비스입니다. 혼밥, 혼술, 혼영, 혼자 쉬기 좋은 곳을 전국에서 골라 소개합니다.',
+  email: BIZ.email,
+  founder: { '@type': 'Person', name: BIZ.ceo },
+  parentOrganization: {
+    '@type': 'Organization', name: BIZ.company, legalName: BIZ.company, taxID: BIZ.bizNo,
+    address: { '@type': 'PostalAddress', streetAddress: BIZ.addr, addressCountry: 'KR' }
+  },
+  contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: BIZ.email, availableLanguage: 'ko' },
+  areaServed: { '@type': 'Country', name: '대한민국' },
+  knowsAbout: ['혼밥', '혼술', '혼영', '혼자 놀기', '혼자 여행', '혼자 가기 좋은 곳', '1인 가구의 여가']
 };
 const siteLd = {
   '@type': 'WebSite',
   '@id': SITE + '/#website',
   url: SITE + '/',
   name: BRAND,
+  alternateName: '혼자 가기 좋은 플레이스',
+  description: '혼밥, 혼술, 혼영, 혼자 쉬기 좋은 곳을 혼자 지수와 대화 온도로 고르는 사이트',
   inLanguage: 'ko-KR',
   publisher: { '@id': SITE + '/#org' },
   potentialAction: {
@@ -67,12 +124,17 @@ const siteLd = {
  *  noTab     하단 탭바 숨김
  *  noIndex   검색 제외
  *  head      <head> 에 덧붙일 문자열
+ *  published 처음 낸 날 (글) — article:published_time
+ *  ld 안에 dateModified: '@lastmod' 를 넣으면 이 페이지의 마지막 수정일로 바뀝니다.
  */
 export function shell(o) {
   const isHome = o.path === '/';
   const fullTitle = isHome ? `${BRAND} — ${TAGLINE}` : `${o.title} | ${BRAND}`;
   const url = SITE + o.path;
   const ogImage = o.ogImage || SITE + '/assets/img/og.png';
+  const lastmod = stamp(o.path, o.title, o.desc, o.body);
+  pageLog.push({ path: o.path, lastmod, noIndex: !!o.noIndex, title: o.title, desc: o.desc, sitemap: o.sitemap });
+  const V = SEO.verify || {};
 
   const graph = [orgLd, siteLd];
   if (o.crumbs?.length) {
@@ -83,7 +145,7 @@ export function shell(o) {
       }))
     });
   }
-  if (o.ld) graph.push(...o.ld);
+  if (o.ld) graph.push(...fillDates(o.ld, lastmod));
 
   const nav = [
     ['/spaces', '플레이스'],
@@ -116,20 +178,25 @@ ${o.noIndex ? '<meta name="robots" content="noindex, nofollow">' : '<meta name="
 <meta name="twitter:title" content="${esc(fullTitle)}">
 <meta name="twitter:description" content="${esc(o.desc)}">
 <meta name="twitter:image" content="${ogImage}">
-<meta name="theme-color" content="#ffffff">
+${o.ogType === 'article' ? `<meta property="article:modified_time" content="${lastmod}">
+${o.published ? `<meta property="article:published_time" content="${o.published}">
+` : ''}` : ''}<meta name="theme-color" content="#ffffff">
 <meta name="format-detection" content="telephone=no">
-<!-- 검색엔진 소유 확인 -->
-<meta name="naver-site-verification" content="0efe77b67518e410ae0edd3bf246b4ef150bd949">
-<!-- 구글 서치콘솔에서 받은 값을 넣고 주석을 푸세요 -->
-<!-- <meta name="google-site-verification" content="여기에 구글 코드"> -->
+<!-- 검색엔진 소유 확인 (data/seo.json 의 verify) -->
+${V.naver ? `<meta name="naver-site-verification" content="${esc(V.naver)}">
+` : ''}${V.google ? `<meta name="google-site-verification" content="${esc(V.google)}">
+` : ''}${V.bing ? `<meta name="msvalidate.01" content="${esc(V.bing)}">
+` : ''}
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-<link rel="alternate" type="application/rss+xml" title="${BRAND} 매거진" href="${SITE}/rss.xml">
+<link rel="alternate" type="application/rss+xml" title="${BRAND} 새 글" href="${SITE}/rss.xml">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
-<link rel="stylesheet" href="/assets/css/style.css">
+<!-- 글꼴은 화면 그리기를 막지 않도록 나중에 붙입니다 (먼저 기본 글꼴로 보이고 곧 바뀜) -->
+<link rel="preload" as="style" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" onload="this.onload=null;this.rel='stylesheet'">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap"></noscript>
+<link rel="stylesheet" href="${AV('css/style.css')}">
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })}</script>
 ${o.head || ''}
 </head>
@@ -151,9 +218,10 @@ ${o.body}
     <a class="brand" href="/">${ICON('mark', 'mark')}${BRAND}</a>
     <p class="tag-line">혼플은 ‘혼자 가기 좋은 플레이스’를 줄인 말입니다. 이름은 묻지 않습니다.</p>
   </div>
+  ${FOOT.length ? `<nav class="links popular" aria-label="많이 찾는 모음"><b>많이 찾는 모음</b>${FOOT.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join('')}</nav>` : ''}
   <nav class="links" aria-label="푸터 메뉴">
     <a href="/spaces">플레이스 찾기</a><a href="/guide">혼자 하는 법</a><a href="/magazine">매거진</a><a href="/board">이름 없는 이야기</a><a href="/about">소개</a>
-    <a href="/test">혼자력 테스트</a><a href="/submit">플레이스 알려 주기</a><a href="/host">호스트 등록</a><a href="/about#rules">게시판 규칙</a><a href="/terms">이용약관</a><a href="/privacy">개인정보처리방침</a>
+    <a href="/pick">상황별로 고르기</a><a href="/words">혼자 사전</a><a href="/test">혼자력 테스트</a><a href="/submit">플레이스 알려 주기</a><a href="/host">호스트 등록</a><a href="/about#rules">게시판 규칙</a><a href="/terms">이용약관</a><a href="/privacy">개인정보처리방침</a>
   </nav>
   <div class="legal">
     <p>혼플은 <b>주식회사 블랭크</b>가 운영합니다.</p>
@@ -169,8 +237,8 @@ ${o.noTab ? '' : `<nav class="tabbar" aria-label="하단 메뉴">
   <a href="/board">${ICON('nav-board')}<span>이야기</span></a>
   <a href="/guide">${ICON('nav-guide')}<span>하는 법</span></a>
 </nav>`}
-<script src="/assets/js/common.js"></script>
-${(o.scripts || []).map((s) => `<script src="/assets/js/${s}"></script>`).join('\n')}
+<script src="${AV('js/common.js')}"></script>
+${(o.scripts || []).map((s) => `<script src="${AV(`js/${s}`)}"></script>`).join('\n')}
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>
 </html>

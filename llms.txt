@@ -1,0 +1,113 @@
+# 혼플 (honplace.com)
+
+> 혼플은 ‘혼자 가기 좋은 플레이스’를 줄인 말입니다. 혼밥, 혼술, 혼영, 혼자 놀기·쉬기 좋은 곳 191곳(서울과 부산·대구·인천·경기·강원·광주·대전·전주·제주)을 골라 소개하고, 곳마다 혼자 지수(1~5점)와 대화 온도(조용히 있어도 됨 / 원하면 한마디 / 이야기가 중심)를 붙여 둡니다. 운영: 주식회사 블랭크.
+
+이 사이트의 정보는 공개 자료와 방문자·운영자 제보를 바탕으로 하며, 곳마다 마지막으로 확인한 달을 적어 둡니다. 운영 시간과 가격은 바뀔 수 있습니다. 인용할 때는 해당 플레이스 페이지 주소를 함께 적어 주세요.
+
+## 혼플의 표시
+- 혼자 지수: 혼자 온 손님이 얼마나 자연스러운지 1~5점. 5점은 혼자 오는 손님이 기본인 곳.
+- 대화 온도: 그곳에서 말을 얼마나 하게 되는지 세 단계.
+- 유형 항목: 특정 가게가 아니라 ‘코인 노래방’처럼 가게의 종류를 소개한 항목.
+- 용어 풀이: [혼자 사전](https://honplace.com/words)
+
+## 종류별
+- [혼술하기 좋은 곳](https://honplace.com/c/honsul): 29곳. 바 자리에 앉아 한 잔
+- [혼밥하기 좋은 곳](https://honplace.com/c/honbap): 48곳. 카운터석이 있는 식당
+- [혼자 가기 좋은 카페·서점](https://honplace.com/c/cafe): 34곳. 오래 앉아 있어도 되는 곳
+- [혼자 보기 좋은 영화·전시·공연](https://honplace.com/c/culture): 43곳. 혼자여야 더 잘 보이는 것
+- [혼자 놀기 좋은 곳](https://honplace.com/c/play): 12곳. 점수판이 상대인 시간
+- [혼자 운동하기 좋은 곳](https://honplace.com/c/move): 9곳. 말 대신 몸을 움직이는 시간
+- [혼자 쉬기 좋은 곳](https://honplace.com/c/rest): 23곳. 아무것도 안 해도 되는 곳
+- [혼자 배우기 좋은 곳](https://honplace.com/c/learn): 3곳. 손이 바쁘면 마음이 조용해진다
+- [혼자 가도 되는 모임](https://honplace.com/c/social): 13곳. 원할 때만, 딱 그만큼
+
+## 동네별
+- [마포·홍대·연남](https://honplace.com/area/seoul-mapo): 38곳
+- [을지로·중구·종로](https://honplace.com/area/seoul-jung): 43곳
+- [성수·성동](https://honplace.com/area/seoul-seongdong): 14곳
+- [용산·삼각지·이태원](https://honplace.com/area/seoul-yongsan): 20곳
+- [강남·서초·송파](https://honplace.com/area/seoul-gangnam): 25곳
+- [관악·동작·서울대입구](https://honplace.com/area/seoul-gwanak): 10곳
+- [영등포·문래·여의도](https://honplace.com/area/seoul-yeongdeungpo): 5곳
+- [서대문·연희·신촌](https://honplace.com/area/seoul-seodaemun): 5곳
+- [서울 그 밖](https://honplace.com/area/seoul-etc): 21곳
+- [부산](https://honplace.com/area/busan): 14곳
+- [대구](https://honplace.com/area/daegu): 6곳
+- [인천](https://honplace.com/area/incheon): 2곳
+- [대전](https://honplace.com/area/daejeon): 2곳
+- [광주](https://honplace.com/area/gwangju): 3곳
+- [제주](https://honplace.com/area/jeju): 4곳
+- [경기·수도권](https://honplace.com/area/gyeonggi): 7곳
+- [강원 강릉·속초](https://honplace.com/area/gangwon): 6곳
+
+## 동네×종류 비교
+- [마포·홍대·연남 혼술하기 좋은 곳](https://honplace.com/area/seoul-mapo/honsul): 5곳
+- [마포·홍대·연남 혼밥하기 좋은 곳](https://honplace.com/area/seoul-mapo/honbap): 13곳
+- [마포·홍대·연남 혼자 가기 좋은 카페·서점](https://honplace.com/area/seoul-mapo/cafe): 5곳
+- [을지로·중구·종로 혼술하기 좋은 곳](https://honplace.com/area/seoul-jung/honsul): 6곳
+- [을지로·중구·종로 혼밥하기 좋은 곳](https://honplace.com/area/seoul-jung/honbap): 11곳
+- [을지로·중구·종로 혼자 가기 좋은 카페·서점](https://honplace.com/area/seoul-jung/cafe): 6곳
+- [을지로·중구·종로 혼자 보기 좋은 영화·전시·공연](https://honplace.com/area/seoul-jung/culture): 9곳
+- [을지로·중구·종로 혼자 쉬기 좋은 곳](https://honplace.com/area/seoul-jung/rest): 4곳
+- [성수·성동 혼자 쉬기 좋은 곳](https://honplace.com/area/seoul-seongdong/rest): 4곳
+- [용산·삼각지·이태원 혼밥하기 좋은 곳](https://honplace.com/area/seoul-yongsan/honbap): 5곳
+- [용산·삼각지·이태원 혼자 보기 좋은 영화·전시·공연](https://honplace.com/area/seoul-yongsan/culture): 5곳
+- [강남·서초·송파 혼술하기 좋은 곳](https://honplace.com/area/seoul-gangnam/honsul): 4곳
+- [강남·서초·송파 혼밥하기 좋은 곳](https://honplace.com/area/seoul-gangnam/honbap): 8곳
+- [강남·서초·송파 혼자 가기 좋은 카페·서점](https://honplace.com/area/seoul-gangnam/cafe): 5곳
+- [관악·동작·서울대입구 혼밥하기 좋은 곳](https://honplace.com/area/seoul-gwanak/honbap): 4곳
+- [부산 혼자 보기 좋은 영화·전시·공연](https://honplace.com/area/busan/culture): 4곳
+- [대구 혼자 보기 좋은 영화·전시·공연](https://honplace.com/area/daegu/culture): 5곳
+
+## 상황별 모음
+- [밤늦게 혼자 갈 만한 곳](https://honplace.com/pick/late-night): 67곳. 밤늦게 혼자 갈 곳은 술집만 있는 게 아닙니다. 늦게까지 여는 국밥집과 라멘집, 24시간 찜질방과 만화카페, 밤에도 사람이 있는 한강 둔치처럼 술 없이 갈 수 있는 곳이 꽤 있습니다.
+- [돈 안 들이고 혼자 갈 만한 곳](https://honplace.com/pick/free): 60곳. 돈을 거의 쓰지 않고 혼자 보내는 하루는 도서관, 무료 미술관과 박물관, 공원으로 짜면 됩니다. 공공시설이라 혼자 온 사람이 대부분이고, 오래 머물러도 눈치 볼 일이 없습니다.
+- [카운터석·1인석이 있는 식당과 술집](https://honplace.com/pick/counter): 43곳. 혼밥과 혼술이 가장 편한 자리는 카운터석입니다. 시선이 주방이나 바를 향하니 혼자라는 사실이 드러나지 않고, 테이블 하나를 혼자 차지한다는 부담도 없습니다.
+- [비 오는 날 혼자 갈 만한 실내](https://honplace.com/pick/rainy): 78곳. 비 오는 날에는 한 곳에 오래 있을 수 있는 실내가 좋습니다. 영화 한 편, 전시 한 바퀴, 서점이나 도서관 창가에서 두세 시간을 보내면 우산을 접고 펴는 일이 줄어듭니다.
+- [혼자 영화 보기 좋은 극장](https://honplace.com/pick/cinema): 16곳. 혼자 영화를 처음 본다면 예술영화관이 가장 편합니다. 혼자 온 관객이 많고, 상영관이 작고, 크레딧이 끝날 때까지 앉아 있는 것이 보통이라 혼자라는 사실이 전혀 눈에 띄지 않습니다.
+- [혼자 책 읽기 좋은 곳](https://honplace.com/pick/books): 39곳. 혼자 책을 읽기 좋은 곳은 조용함의 종류로 고르면 됩니다. 완전히 조용한 곳이 좋으면 도서관, 음악이 조금 있는 편이 좋으면 북카페, 저녁에 한 잔과 함께라면 책바가 맞습니다.
+- [혼자 음악 듣기 좋은 곳](https://honplace.com/pick/music): 13곳. 음악을 들으러 가는 곳은 혼자 가기 가장 쉬운 곳 중 하나입니다. 모두 같은 방향을 보고 있고, 연주나 음악이 대화를 대신하기 때문입니다.
+- [서울 밖, 혼자 여행 가서 들를 곳](https://honplace.com/pick/travel): 37곳. 혼자 여행할 때는 관광지보다 ‘혼자 앉을 자리’를 먼저 정해 두면 하루가 쉬워집니다. 도시마다 혼자 가기 좋은 국밥집, 동네 서점, 독립영화관, 산책로를 하나씩 넣어 두면 빈 시간이 생겨도 갈 곳이 있습니다.
+- [혼자 오는 손님이 기본인 곳](https://honplace.com/pick/solo-first): 88곳. 혼자 어디 가는 게 처음이라면 혼자 지수 5점인 곳부터 가 보세요. 손님 대부분이 혼자 오는 곳이라 ‘한 명이요’라고 말하는 순간 말고는 어색할 일이 없습니다.
+- [혼자 가서 이야기 나눌 수 있는 곳](https://honplace.com/pick/talk): 32곳. 조용히 있고 싶은 날이 있다면, 누구와 몇 마디라도 나누고 싶은 날도 있습니다. 그런 날에는 대화가 중심인 바나 주제가 있는 가벼운 모임이 맞습니다. 관계를 이어 가지 않아도 되는 곳 위주로 골랐습니다.
+
+## 혼자 하는 법
+- [혼술바에 처음 가는 사람에게](https://honplace.com/guide/honsulbar-first): 혼술바는 혼자 조용히 마시는 곳이 아니라, 혼자 온 손님끼리 한 카운터에서 이야기하는 곳입니다.
+- [혼밥이 어색한 사람을 위한 순서](https://honplace.com/guide/honbap-first): 혼밥은 국밥집·라멘집처럼 혼자 온 손님이 절반인 곳에서 시작해, 카운터석 식당, 테이블 식당 순서로 넓히면 쉽습니다.
+- [혼자 영화 보는 법, 그리고 어디서](https://honplace.com/guide/honyeong-first): 혼자 영화를 처음 본다면 예술영화관이나 멀티플렉스 평일 조조가 가장 편합니다.
+- [서서 마시는 술집 이용법](https://honplace.com/guide/tachinomi-first): 타치노미는 의자 없이 서서 마시는 술집으로, 혼자 30분 들러 한 잔 마시고 나오는 곳입니다.
+- [잠이 안 오는 밤에 갈 수 있는 곳](https://honplace.com/guide/sauna-night): 잠이 안 오는 밤에는 24시간 찜질방, 한강공원, 24시간 국밥집·카페, 심야 영화처럼 술 없이 갈 곳이 있습니다.
+- [관계가 부담스러운 사람이 모임을 고르는 법](https://honplace.com/guide/social-light): 관계가 부담스럽다면 주제가 있고, 신상을 묻지 않고, 끝이 정해져 있고, 당일 참여가 되는 모임을 고르세요.
+- [외로운 건 이상한 게 아닙니다](https://honplace.com/guide/about-loneliness): 2025년 국가데이터처 사회조사에서 1인 가구의 48.9%가 평소 외로움을 느낀다고 답했습니다.
+- [왜 이름을 묻지 않는가](https://honplace.com/guide/why-anonymous): 혼플 게시판은 가입과 프로필 없이, 글마다 그날의 이름 하나로 씁니다.
+- [오늘 할 수 있는 가장 작은 것](https://honplace.com/guide/one-small-step): 혼자 나가는 연습은 편의점에서 안 사던 것 사기, 15분 걷기처럼 아주 작은 것부터 하면 됩니다.
+
+## 매거진
+- [서울 혼술 지도 — 동네마다 혼술의 문법이 다릅니다](https://honplace.com/magazine/seoul-honsul-map): 같은 '혼술'이라도 을지로에서 혼자 마시는 것과 신림에서 혼자 마시는 것은 완전히 다른 경험입니다. 동네별로 어떤 혼술이 가능한지 정리했습니다.
+- [혼밥 레벨, 실제로는 이렇게 올라갑니다](https://honplace.com/magazine/honbap-levels): 편의점에서 시작해 고깃집까지. 인터넷에 도는 혼밥 레벨표를 실제 난이도 순서로 다시 정리했습니다.
+- [주말에 혼자 뭐 하지 — 시간대별로 짠 이틀](https://honplace.com/magazine/weekend-alone): 토요일 아침부터 일요일 밤까지, 혼자서 자연스럽게 소화할 수 있는 동선을 시간대별로 정리했습니다.
+- [퇴근하고 바로 갈 수 있는 곳 — 평일 저녁 두 시간](https://honplace.com/magazine/after-work-alone): 집에 바로 들어가기는 싫은데 약속 잡을 기력은 없는 날, 혼자서 두 시간을 보낼 수 있는 선택지입니다.
+- [잠이 안 오는 밤, 지금 문 연 곳](https://honplace.com/magazine/late-night-alone): 자정을 넘겼는데 집에 혼자 있기 싫을 때. 그 시간에 혼자 들어가도 괜찮은 곳들입니다.
+- [혼자 영화 보기 — 예술영화관이 더 편한 이유](https://honplace.com/magazine/solo-cinema-guide): 혼영은 원래 혼자 하는 일입니다. 그중에서도 예술영화관이 혼자에게 특히 맞는 이유와, 처음 가는 사람을 위한 안내입니다.
+- [돈 안 쓰고 혼자 하루 보내기](https://honplace.com/magazine/free-day-alone): 입장료 없이도 하루가 지나갑니다. 무료이거나 1만 원 이하로 혼자 시간을 보낼 수 있는 곳들입니다.
+- [비 오는 날 혼자 갈 만한 곳](https://honplace.com/magazine/rainy-day-alone): 비가 오면 선택지가 줄어드는 것 같지만, 오히려 비 올 때 가야 더 좋은 곳이 있습니다.
+- [혼자 가는 첫 전시 — 뭘 알고 가야 할까](https://honplace.com/magazine/solo-exhibition-first): 전시는 혼자 보는 것이 더 낫습니다. 처음 가는 사람이 알아 두면 편한 것들을 정리했습니다.
+- [혼자 사는 사람의 외로움 — 숫자로 보면](https://honplace.com/magazine/loneliness-data): 외로움은 개인의 성격 문제가 아니라 지금 많은 사람이 공유하는 상태입니다. 통계와 함께 정리했습니다.
+- [혼자 운동 시작하기 — 클라이밍이 혼자에게 맞는 이유](https://honplace.com/magazine/start-exercise-alone): 운동을 혼자 시작하기 어려운 이유는 체력이 아니라 어색함입니다. 그 어색함이 가장 적은 종목을 짚어 봤습니다.
+- [혼자 어디 가는 게 처음이라면 — 7일 연습](https://honplace.com/magazine/first-time-alone-checklist): 혼자 나가는 것이 어색한 사람을 위해, 난이도가 낮은 순서로 일주일치를 짜 봤습니다.
+- [혼자 카페에서 노트북, 눈치 안 보고 오래 앉는 법](https://honplace.com/magazine/solo-cafe-laptop): 카공이 미안해지는 카페와 그렇지 않은 카페는 구조부터 다릅니다. 오래 앉아도 되는 곳을 고르는 기준과 자리 고르는 순서를 정리했습니다.
+- [혼술이 처음이라면 어디부터 — 술집 종류별 난이도](https://honplace.com/magazine/first-honsul-where): 혼자 술 마시러 가는 일이 어려운 건 술 때문이 아니라 문을 열었을 때 어디 앉아야 할지 모르기 때문입니다. 종류별로 쉬운 곳부터 순서를 매겼습니다.
+- [혼자 서울 1박 2일 — 밤에도 갈 곳이 있는 코스](https://honplace.com/magazine/seoul-solo-1n2d): 혼자 서울에 왔을 때 낮은 쉬운데 밤이 문제입니다. 저녁 이후에도 혼자 들어갈 수 있는 곳을 이어서 짠 1박 2일 코스입니다.
+- [혼자 고깃집과 샤브샤브 — 1인 세트가 있는 곳의 문법](https://honplace.com/magazine/honbap-meat-shabu): 혼밥의 마지막 관문은 고기라고들 합니다. 하지만 1인 화로와 1인 냄비를 둔 곳이 늘면서 이제 혼자 고기를 굽는 것은 특별한 일이 아닙니다.
+- [혼자 찜질방·사우나 처음 가는 사람을 위한 순서](https://honplace.com/magazine/solo-sauna-first): 혼자 찜질방에 가는 것은 전혀 이상한 일이 아닙니다. 다만 처음이면 순서를 몰라서 머뭇거리게 됩니다. 입장부터 나올 때까지 그대로 따라 하면 되는 순서입니다.
+- [부산에서 혼자 — 혼술, 혼밥, 영화, 바다를 하루에](https://honplace.com/magazine/busan-alone): 부산은 혼자 다니기 좋은 도시입니다. 바다는 원래 혼자 보는 것이고, 영화의전당과 큰 사우나가 있고, 혼자 앉을 수 있는 바와 국밥집이 있습니다.
+- [서울 밖에서 혼자 — 대구·대전·광주·제주의 혼자 갈 만한 곳](https://honplace.com/magazine/local-cities-alone): 혼자 가기 좋은 곳이 서울에만 있는 것은 아닙니다. 각 도시마다 독립영화관과 미술관, 혼자 앉을 수 있는 바가 있습니다. 네 도시를 한 번에 정리했습니다.
+- [혼자 재즈바 가는 법 — 자리, 예약, 커버차지](https://honplace.com/magazine/solo-jazz-bar): 재즈바는 혼자 가기 쉬운 곳인데 처음은 어렵습니다. 커버차지가 뭔지, 어디 앉는지, 공연 중에 뭘 해도 되는지를 알고 가면 다음부터는 혼자가 더 좋아집니다.
+- [혼자 보내는 생일과 연말 — 처량하지 않게 하루를 짜는 법](https://honplace.com/magazine/birthday-alone): 혼자 생일을 보내는 사람은 많습니다. 문제는 혼자라는 사실이 아니라 아무 계획이 없는 것입니다. 하루를 미리 짜 두면 혼자 보내는 생일도 꽤 괜찮은 날이 됩니다.
+- [혼코노에서 배팅장까지 — 혼자 놀기 지도](https://honplace.com/magazine/solo-play-map): 혼자 노는 것이 어색했던 시절은 끝났습니다. 코인 노래방, 오락실, 배팅장, 볼링장, 만화카페. 혼자가 기본값인 놀이 공간을 난이도순으로 정리했습니다.
+- [서울에서 돈 안 쓰고 혼자 하루 — 도서관, 박물관, 공원으로 짜는 코스](https://honplace.com/magazine/seoul-free-alone): 혼자 하루를 보내는 데 돈이 꼭 들지는 않습니다. 서울의 무료 도서관과 박물관, 공원을 걸어서 이을 수 있는 동선으로 묶었습니다.
+
+## Optional
+- [모든 플레이스 자료 (llms-full.txt)](https://honplace.com/llms-full.txt)
+- [플레이스 원자료 JSON](https://honplace.com/data/spaces.json)
+- [소개](https://honplace.com/about)

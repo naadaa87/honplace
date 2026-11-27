@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shell, SITE, BRAND, BIZ, ICON, esc } from './shell.mjs';
+import { shell, SITE, BRAND, BIZ, ICON, esc, setSeo, setLastmod, getLastmod, pageLog, setFootLinks, firstSeen, TODAY } from './shell.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf-8'));
@@ -24,6 +24,13 @@ const { articles } = read('data/magazine.json');
 const test = read('data/test.json');
 const { prompts } = read('data/prompts.json');
 const landing = read('data/landing.json');
+const seo = read('data/seo.json');
+const { picks } = read('data/picks.json');
+const wordsData = read('data/words.json');
+setSeo(seo);
+const SITEMAP_SKIP = new Set(['/404', '/space', '/admin', '/host/center']);   // 사이트맵·수정일 기록에서 빼는 주소
+const LASTMOD_FILE = path.join(ROOT, 'data/lastmod.json');
+setLastmod(fs.existsSync(LASTMOD_FILE) ? JSON.parse(fs.readFileSync(LASTMOD_FILE, 'utf-8')) : {});
 const dayOfYear = (d = new Date()) => Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
 
 const CAT = Object.fromEntries(categories.map((c) => [c.id, c]));
@@ -78,6 +85,145 @@ function areasOf(s) {
 const areaMap = new Map(AREA_DEFS.map((a) => [a.slug, { ...a, items: [] }]));
 spaces.forEach((s) => areasOf(s).forEach((a) => areaMap.get(a.slug).items.push(s)));
 const areas = [...areaMap.values()].filter((a) => a.items.length >= 2);
+
+/* ══════════════════════════════════════════
+   검색용 공통 조각
+   - CK: 분류별 검색 문구(data/seo.json)
+   - 동네×분류 페이지(/area/<동네>/<분류>): 실제 장소가 4곳 이상인 조합만 만듭니다.
+     (곳이 적은 조합까지 찍어 내면 얇은 페이지가 늘어 검색 품질 평가에서 손해입니다)
+   - 상황별 모음(/pick/<id>): data/picks.json 의 글 + 아래 PICK_FILTERS 의 조건
+   ══════════════════════════════════════════ */
+const CK = seo.categories;
+const fmtN = (t, n) => String(t || '').replace(/\{n\}/g, n);
+const isPlace = (s) => s.kind === 'place';
+/* 받침에 따라 조사 고르기: J('옥동식', '은', '는') → '옥동식은' */
+function batchim(w) {
+  const ch = String(w).replace(/[\s)\]"'’”.,!?]+$/, '').slice(-1);
+  const c = ch.charCodeAt(0);
+  if (c >= 0xAC00 && c <= 0xD7A3) return (c - 0xAC00) % 28 !== 0;
+  if (/[0-9]/.test(ch)) return '013678'.includes(ch);
+  if (/[a-z]/i.test(ch)) return /[lmnr]/i.test(ch);
+  return false;
+}
+const J = (w, a, b) => w + (batchim(w) ? a : b);
+const names = (list, n = 3) => list.slice(0, n).map((s) => s.name).join(', ');
+const bestFirst = (list) => [...list].sort((a, b) => b.solo - a.solo || (a.talk - b.talk) || Number(!!b.checked) - Number(!!a.checked) || a.name.localeCompare(b.name, 'ko'));
+const primaryArea = (s) => areasOf(s)[0];
+const dongOf = (s) => (isPlace(s) ? s.area.split(' ').slice(-1)[0] : '');
+
+/* 동네×분류 */
+const AREA_CAT_MIN = 4;
+const areaCats = [];
+for (const a of areas) {
+  if (a.slug === 'seoul-etc') continue;
+  for (const c of categories) {
+    const list = a.items.filter((s) => s.cat === c.id && isPlace(s));
+    if (list.length >= AREA_CAT_MIN) areaCats.push({ a, c, list: bestFirst(list), path: `/area/${a.slug}/${c.id}` });
+  }
+}
+const areaCatOf = (slug, cat) => areaCats.find((x) => x.a.slug === slug && x.c.id === cat);
+
+/* 상황별 모음 조건 */
+const tagText = (s) => `${s.name} ${(s.tags || []).join(' ')}`;
+const fullText = (s) => `${tagText(s)} ${s.intro} ${s.seats || ''} ${s.culture || ''}`;
+const PICK_FILTERS = {
+  'late-night': (s) => s.time.includes('night'),
+  free: (s) => /무료/.test(s.price),
+  counter: (s) => ['honbap', 'honsul', 'social'].includes(s.cat) && /카운터|다찌|바 좌석|바석|1인석|칸막이|바 테이블|1인 화로|1인 냄비|스탠딩/.test(fullText(s)),
+  rainy: (s) => ['culture', 'cafe', 'play', 'learn'].includes(s.cat) && s.solo >= 4,
+  cinema: (s) => s.cat === 'culture' && /영화|시네마|극장|씨네|상영/.test(tagText(s)),
+  books: (s) => /도서관|서점|책방|책바|북카페|북바|서가|아트북|책/.test(tagText(s)),
+  music: (s) => /재즈|LP|레코드|음악감상|리스닝/.test(fullText(s)),
+  travel: (s) => !/^서울/.test(s.area),
+  'solo-first': (s) => s.solo === 5,
+  talk: (s) => s.talk >= 1 && ['honsul', 'social', 'learn'].includes(s.cat)
+};
+const PICK_GROUP = { counter: 'cat', 'solo-first': 'cat', talk: 'cat', 'late-night': 'cat' };
+const pickList = picks.map((p) => {
+  const f = PICK_FILTERS[p.id] || (() => false);
+  return { ...p, list: bestFirst(spaces.filter((s) => isPlace(s) && f(s))), types: spaces.filter((s) => !isPlace(s) && f(s)) };
+}).filter((p) => p.list.length >= 6);
+
+/* 동네별 분포 문장: ‘마포·홍대·연남 12곳, 을지로·중구·종로 10곳’ */
+function spread(list, n = 3) {
+  const m = new Map();
+  list.forEach((s) => { const a = primaryArea(s); if (a) { const k = a.slug === 'seoul-etc' ? '서울의 다른 동네' : a.name; m.set(k, (m.get(k) || 0) + 1); } });
+  return [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, n).map(([k, v]) => `${k} ${v}곳`).join(', ');
+}
+
+/* 푸터 ‘많이 찾는 모음’ — 곳이 많은 동네×분류와 상황별 모음 */
+setFootLinks([
+  ...[...areaCats].sort((x, y) => y.list.length - x.list.length).slice(0, 8).map((x) => [x.path, `${x.a.name.split('·')[0]} ${CK[x.c.id].short}`]),
+  ...pickList.slice(0, 6).map((p) => [`/pick/${p.id}`, p.h1])
+]);
+
+/* 한 줄 답 (플레이스) */
+const ANSWER = { 5: '네, 혼자 가기 아주 편한 곳입니다.', 4: '네, 혼자 가기 편한 곳입니다.', 3: '갈 수 있습니다. 다만 일행과 온 손님이 더 많은 편입니다.', 2: '갈 수는 있지만 조금 용기가 필요한 곳입니다.', 1: '혼자 가는 손님은 드문 곳입니다.' };
+const TALK_A = ['말을 걸어 오는 일은 거의 없습니다.', '원하면 한두 마디 나누는 정도입니다.', '이야기를 나누는 것이 이곳의 중심입니다.'];
+/* 좌석 메모를 한 문장으로 — "카운터석 있음" → "카운터석이 있습니다." / 여러 문장이면 첫 문장만 */
+function seatSentence(raw) {
+  const t = String(raw || '').split(/\.\s+/)[0].replace(/\.$/, '').trim();
+  if (!t) return '';
+  const m = t.match(/^(.*?)\s*있음$/);
+  if (m) {
+    const body = m[1];
+    return /[이가도께]$|까지$/.test(body) ? `${body} 있습니다.` : `${J(body, '이', '가')} 있습니다.`;
+  }
+  return `자리는 ${t}입니다.`;
+}
+function answerOf(s) {
+  return [ANSWER[s.solo], seatSentence(s.seats), TALK_A[s.talk], `비용은 ${s.price}입니다.`].filter(Boolean).join(' ');
+}
+/* 플레이스를 부르는 말 (제목용) */
+function kindWord(s) {
+  const t = tagText(s);
+  if (/도서관/.test(t)) return '도서관';
+  if (/서점|책방/.test(t)) return '서점';
+  if (/미술관|갤러리|아트/.test(s.name)) return '미술관';
+  if (/박물관/.test(t)) return '박물관';
+  if (/영화|시네마|극장|씨네/.test(t)) return '영화관';
+  if (/재즈/.test(t)) return '재즈바';
+  if (/찜질|사우나|온천|스파/.test(t)) return '찜질방';
+  if (/공원|숲|한강|산책|정원|길/.test(t) && s.cat === 'rest') return '산책';
+  return CK[s.cat]?.short || CAT[s.cat]?.label || '';
+}
+/* 구조화 데이터의 장소 종류 */
+const LOCALBIZ = new Set(['LocalBusiness', 'Restaurant', 'BarOrPub', 'CafeOrCoffeeShop', 'BookStore', 'Library', 'ArtGallery', 'MovieTheater', 'EntertainmentBusiness', 'SportsActivityLocation', 'ExerciseGym', 'DaySpa', 'NightClub', 'BowlingAlley', 'IceSkatingRink']);
+function placeType(s) {
+  const t = tagText(s);
+  if (s.cat === 'honbap') return 'Restaurant';
+  if (s.cat === 'honsul') return /재즈|라이브/.test(t) ? 'NightClub' : 'BarOrPub';
+  if (/도서관/.test(t)) return 'Library';
+  if (/서점|책방/.test(t)) return 'BookStore';
+  if (s.cat === 'cafe') return 'CafeOrCoffeeShop';
+  if (/영화|시네마|극장|씨네/.test(t)) return 'MovieTheater';
+  if (/박물관/.test(t)) return 'Museum';
+  if (/미술관|아카이브/.test(t)) return 'ArtGallery';
+  if (/재즈|음악감상|리스닝|공연/.test(t)) return 'MusicVenue';
+  if (/찜질|사우나|온천|스파/.test(t)) return 'DaySpa';
+  if (/빙상|아이스링크/.test(t)) return 'IceSkatingRink';
+  if (/볼링/.test(t)) return 'BowlingAlley';
+  if (s.cat === 'move') return 'SportsActivityLocation';
+  if (s.cat === 'rest') return /궁|한옥마을/.test(t) ? 'TouristAttraction' : 'Park';
+  if (s.cat === 'play') return 'EntertainmentBusiness';
+  return 'LocalBusiness';
+}
+
+/* 요약 상자 · 비교표 */
+const answerBox = (label, html) => `<div class="answer"><b>${esc(label)}</b><p>${html}</p></div>`;
+function compareTable(list, caption) {
+  return `<div class="ctable-wrap"><table class="ctable">
+  <caption>${esc(caption)}</caption>
+  <thead><tr><th scope="col">이름</th><th scope="col">혼자 지수</th><th scope="col">대화</th><th scope="col">비용</th><th scope="col">어울리는 시간</th><th scope="col">자리</th></tr></thead>
+  <tbody>${list.map((s) => `<tr><th scope="row"><a href="${placeUrl(s.id)}">${esc(s.name)}</a><span>${esc(dongOf(s) || s.area)}</span></th><td>${s.solo}/5</td><td>${TALK_S[s.talk]}</td><td>${esc(s.price)}</td><td>${s.time.map((t) => TIME[t]).join('·')}</td><td>${esc(s.seats || '-')}</td></tr>`).join('')}</tbody>
+</table></div>`;
+}
+const itemListLd = (name, list) => ({
+  '@type': 'ItemList', name, numberOfItems: list.length,
+  itemListElement: list.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + placeUrl(s.id), name: s.name }))
+});
+const faqLdOf = (faq) => ({ '@type': 'FAQPage', mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
+const faqHtml = (title, faq) => `<div class="faq"><h2 class="sec">${esc(title)}</h2>${faq.map((f) => `<details open><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div>`;
 
 /* ── 조각 ──────────────────────────────── */
 const seats = (n) => `<span class="seats" role="img" aria-label="혼자 지수 5점 만점에 ${n}점"><i class="${n >= 1 ? 'on' : ''}"></i><i class="${n >= 2 ? 'on' : ''}"></i><i class="${n >= 3 ? 'on' : ''}"></i><i class="${n >= 4 ? 'on' : ''}"></i><i class="${n >= 5 ? 'on' : ''}"></i></span>`;
@@ -141,9 +287,10 @@ const TEST_TYPES = Object.entries(test.types).map(([k, t]) => ({ key: k, ...t })
 
 /* 블록 렌더링 (가이드·매거진 공용) */
 function blocks(bs) {
+  let hi = 0;
   return bs.map((b) => {
     const arr = b.x ?? b.items ?? [];
-    if (b.t === 'h') return `<h2>${esc(b.x)}</h2>`;
+    if (b.t === 'h') return `<h2 id="s${++hi}">${esc(b.x)}</h2>`;
     if (b.t === 'p') return `<p>${esc(b.x)}</p>`;
     if (b.t === 'ul') return `<ul>${arr.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
     if (b.t === 'ol') return `<ol>${arr.map((i) => `<li>${esc(i)}</li>`).join('')}</ol>`;
@@ -158,6 +305,12 @@ function blocks(bs) {
     }
     return '';
   }).join('\n');
+}
+/* 소제목이 4개 이상인 글의 목차 */
+function toc(bs) {
+  const hs = bs.filter((b) => b.t === 'h');
+  if (hs.length < 4) return '';
+  return `<nav class="toc-box" aria-label="이 글의 목차"><b>이 글의 순서</b><ol>${hs.map((b, i) => `<li><a href="#s${i + 1}">${esc(b.x)}</a></li>`).join('')}</ol></nav>`;
 }
 const faqLd = (bs) => {
   const f = bs.find((b) => b.t === 'faq');
@@ -178,7 +331,7 @@ const faqLd = (bs) => {
   write('index.html', shell({
     path: '/', file: 'index.html',
     title: BRAND,
-    desc: '혼플은 ‘혼자 가기 좋은 플레이스’를 줄인 말입니다. 서울·전국의 혼술바, 혼밥 식당, 카페, 영화관, 사우나를 혼자 지수와 대화 온도로 골라 보세요.',
+    desc: `혼밥, 혼술, 혼영, 혼자 놀기 좋은 곳 ${spaces.filter(isPlace).length}곳을 골라 모았습니다. 서울과 전국의 혼자 가기 좋은 플레이스를 혼자 지수와 대화 온도로 골라 보세요.`,
     scripts: ['feed.js', 'home.js'],
     ld: [{
       '@type': 'CollectionPage',
@@ -186,7 +339,9 @@ const faqLd = (bs) => {
       url: SITE + '/',
       name: `${BRAND} — 혼자 가기 좋은 플레이스`,
       isPartOf: { '@id': SITE + '/#website' },
-      about: { '@type': 'Thing', name: '혼자 가기 좋은 장소' }
+      about: { '@type': 'Thing', name: '혼자 가기 좋은 장소' },
+      dateModified: '@lastmod',
+      hasPart: [...categories.map((c) => ({ '@type': 'CollectionPage', name: fmtN(CK[c.id].title, ''), url: `${SITE}/c/${c.id}` })), ...pickList.map((p) => ({ '@type': 'CollectionPage', name: p.h1, url: `${SITE}/pick/${p.id}` }))]
     }],
     body: `
 <section class="hero"><div class="wrap">
@@ -213,6 +368,17 @@ ${categories.map((c) => {
   </div>
 </div></section>
 
+<section class="ed"><div class="wrap">
+  <div class="lead">
+    <h2>상황별로<br>고르기</h2>
+    <p>비 오는 날, 밤늦게, 돈 없이, 처음 혼자. 지금 상황에 맞는 곳만 모아 두었습니다.</p>
+    <a class="more" href="/pick">상황별 모음 전체</a>
+  </div>
+  <div class="chips wrapchips">
+${pickList.map((p) => `    <a class="chip" href="/pick/${p.id}">${esc(p.h1)} <span class="n">${p.list.length}</span></a>`).join('\n')}
+  </div>
+</div></section>
+
 <section class="band"><div class="wrap">
   <p class="q">혼자 사는 사람 둘 중 하나는 외롭다고 답했습니다. 이상한 게 아니라, 지금 대부분이 놓인 상태입니다.</p>
   <div class="r">
@@ -227,8 +393,14 @@ ${categories.map((c) => {
     <h2>동네별로<br>찾기</h2>
     <p>같은 혼술이라도 동네마다 문법이 다릅니다. 가려는 지역부터 고르면 실패가 줄어듭니다.</p>
   </div>
+  <div>
   <div class="chips wrapchips">
 ${areas.map((a) => `    <a class="chip" href="/area/${a.slug}">${esc(a.name)} <span class="n">${a.items.length}</span></a>`).join('\n')}
+  </div>
+  <p class="chips-h">동네와 종류로 바로 가기</p>
+  <div class="chips wrapchips">
+${[...areaCats].sort((x, y) => y.list.length - x.list.length).map((x) => `    <a class="chip" href="${x.path}">${esc(x.a.name.split('·')[0])} ${esc(CK[x.c.id].short)} <span class="n">${x.list.length}</span></a>`).join('\n')}
+  </div>
   </div>
 </div></section>
 
@@ -345,6 +517,12 @@ ${articles.slice(0, 5).map((a) => `    <a class="gi" href="/magazine/${a.id}"><s
 ${areas.map((a) => `    <a class="chip" href="/area/${a.slug}">${esc(a.name)} <span class="n">${a.items.length}</span></a>`).join('\n')}
   </div>
 </div></section>
+<section class="ed"><div class="wrap">
+  <div class="lead"><h2>상황으로<br>고르기</h2><p>오늘 상황에 맞는 곳만 모아 둔 목록입니다.</p></div>
+  <div class="chips wrapchips">
+${pickList.map((p) => `    <a class="chip" href="/pick/${p.id}">${esc(p.h1)} <span class="n">${p.list.length}</span></a>`).join('\n')}
+  </div>
+</div></section>
 `
   }));
 }
@@ -458,21 +636,36 @@ for (const s of spaces) {
     s.menu && [FEE_CATS.has(s.cat) ? '요금' : '메뉴와 가격', s.menu]
   ].filter(Boolean);
 
+  const ptype = s.kind === 'place' ? placeType(s) : 'Thing';
+  const [region, locality] = s.area.split(' ');
+  const answer = answerOf(s);
+  const ac = s.kind === 'place' && myAreas[0] ? areaCatOf(myAreas[0].slug, s.cat) : null;
   const ld = [{
-    '@type': s.kind === 'place' ? 'LocalBusiness' : 'Thing',
+    '@type': ptype,
     '@id': SITE + placeUrl(s.id) + '#place',
     name: s.name,
     description: s.intro,
     url: SITE + placeUrl(s.id),
     ...(ps.length ? { image: ps.map((p) => absUrl(p.src)) } : {}),
-    ...(s.addr ? { address: { '@type': 'PostalAddress', streetAddress: s.addr, addressCountry: 'KR' } } : {}),
-    ...(s.kind === 'place' ? { areaServed: s.area } : {}),
+    ...(s.addr ? { address: { '@type': 'PostalAddress', streetAddress: s.addr, addressRegion: region, ...(locality ? { addressLocality: locality } : {}), addressCountry: 'KR' } } : {}),
+    ...(s.kind === 'place' ? { hasMap: naver } : {}),
+    ...(LOCALBIZ.has(ptype) && s.price ? { priceRange: s.price } : {}),
+    ...(/무료/.test(s.price) ? { isAccessibleForFree: true } : {}),
+    ...(s.tags?.length ? { keywords: s.tags.join(', ') } : {}),
+    additionalProperty: [
+      { '@type': 'PropertyValue', name: '혼자 지수', value: s.solo, minValue: 1, maxValue: 5, description: SOLO_L[s.solo] },
+      { '@type': 'PropertyValue', name: '대화 온도', value: TALK[s.talk] },
+      { '@type': 'PropertyValue', name: '어울리는 시간', value: time }
+    ],
     ...(s.site ? { sameAs: [s.site] } : {})
   }, {
     '@type': 'WebPage',
     url: SITE + placeUrl(s.id),
-    name: `${s.name} — 혼자 가기 좋은 플레이스`,
+    name: `${s.name} — 혼자 가도 될까`,
+    description: answer,
     isPartOf: { '@id': SITE + '/#website' },
+    about: { '@id': SITE + placeUrl(s.id) + '#place' },
+    dateModified: '@lastmod',
     primaryImageOfPage: ps.length ? absUrl(ps[0].src) : SITE + '/assets/img/og.png'
   }, {
     '@type': 'FAQPage',
@@ -481,8 +674,10 @@ for (const s of spaces) {
 
   write(`place/${s.id}.html`, shell({
     path: placeUrl(s.id), file: `place/${s.id}.html`,
-    title: `${s.name}${dong && !s.name.includes(dong) ? `(${dong})` : ''} — 혼자 가도 되는 ${c.label}`,
-    desc: `${s.name}(${s.area}) — ${s.intro} 혼자 지수 ${s.solo}/5, 대화 온도 ‘${TALK[s.talk]}’, 비용 ${s.price}.${s.transit ? ' ' + s.transit + '.' : ''}`.slice(0, 220),
+    title: s.kind === 'place'
+      ? `${s.name} 혼자 가도 될까 — ${dong && !s.name.includes(dong) ? dong + ' ' : ''}${kindWord(s)}`
+      : `${s.name} — 혼자 가도 되는 ${c.label}`,
+    desc: (s.kind === 'place' ? `${s.name}(${dong || s.area}) 혼자 가도 될까? ${answer} ${s.intro}` : `${s.intro} 혼자 지수 ${s.solo}/5, 대화 온도 ‘${TALK[s.talk]}’, 비용 ${s.price}.`).slice(0, 180),
     scripts: ['gallery.js', 'feed.js', 'place.js'],
     ogType: 'article',
     ...(ps.length ? { ogImage: absUrl(ps[0].src) } : {}),
@@ -502,6 +697,7 @@ for (const s of spaces) {
     <div class="cat"><a href="/c/${s.cat}">${esc(c.label)}</a>${s.kind === 'type' ? '<span class="tag kind">유형</span>' : ''}<span class="sp-area">${esc(s.area)}</span></div>
     <h1>${esc(s.name)}${s.host?.verified ? `<span class="hb-badge" title="운영자가 확인한 호스트">${ICON('i-check')}호스트 확인</span>` : ''}</h1>
     <p class="sp-lede">${esc(s.intro)}</p>
+    <p class="sp-answer"><b>혼자 가도 될까?</b> ${esc(answer)}</p>
     <div class="sp-like">
       <button class="like-btn" type="button" data-like aria-pressed="false">${ICON('i-heart')}<span data-like-label>가고 싶어요</span><b class="num" data-like-n></b></button>
       <button class="like-btn" type="button" data-share>${ICON('i-share')}<span>공유</span></button>
@@ -603,7 +799,7 @@ for (const s of spaces) {
 ${sameArea.length || more.length ? `<section class="sp-more"><div class="wrap">
   ${sameArea.length ? `<div class="sp-more-h"><h2>${esc(myAreas[0]?.name || '근처')}의 다른 곳</h2>${myAreas[0] ? `<a href="/area/${myAreas[0].slug}">이 동네 전부 보기</a>` : ''}</div>
   ${grid(sameArea, { cols: 3 })}` : ''}
-  ${more.length ? `<div class="sp-more-h"><h2>비슷한 ${esc(c.label)}</h2><a href="/c/${s.cat}">${esc(c.label)} 전부 보기</a></div>
+  ${more.length ? `<div class="sp-more-h"><h2>비슷한 ${esc(c.label)}</h2>${ac ? `<a href="${ac.path}">${esc(ac.a.name)} ${esc(CK[s.cat].phrase)} ${ac.list.length}곳</a>` : ''}<a href="/c/${s.cat}">${esc(c.label)} 전부 보기</a></div>
   ${grid(more, { cols: 3, cat: false })}` : ''}
 </div></section>` : ''}
 
@@ -638,21 +834,31 @@ for (const c of categories) {
   const rel = articles.filter((a) => a.blocks.some((b) => b.t === 'places' && b.x.some((id) => byId[id]?.cat === c.id))).slice(0, 4);
   const L = landing.categories[c.id] || { intro: [], faq: [] };
 
+  const ck = CK[c.id];
+  const real = bestFirst(list.filter(isPlace));
+  const top5 = real.filter((s) => s.solo === 5).slice(0, 3);
+  const acs = areaCats.filter((x) => x.c.id === c.id).sort((x, y) => y.list.length - x.list.length);
+  const typeN = list.length - real.length;
+  const short = `${J(ck.phrase, '은', '는')} 지금 ${list.length}곳이 있습니다${typeN ? `(가게 종류 소개 ${typeN}곳 포함)` : ''}. 동네로 보면 ${spread(real)} 순으로 많습니다.`
+    + (top5.length ? ` 처음이라면 혼자 지수 5점인 ${names(top5)}부터 가 보세요.` : '')
+    + (quiet.length ? ` ${quiet.length}곳은 말을 걸어 올 일이 거의 없는 곳이고,` : '')
+    + (night.length ? ` ${night.length}곳은 밤늦게도 갈 수 있습니다.` : (quiet.length ? ' 운영 시간은 각 페이지에서 확인하세요.' : ''));
   write(`c/${c.id}.html`, shell({
     path: `/c/${c.id}`, file: `c/${c.id}.html`,
-    title: `혼자 가기 좋은 ${c.label} ${list.length}곳`,
-    desc: `${c.label} — ${c.desc}. 혼자 지수와 대화 온도로 정리한 ${list.length}곳. ${list.slice(0, 4).map((s) => s.name).join(', ')} 등.`,
+    title: fmtN(ck.title, list.length),
+    desc: fmtN(ck.desc, list.length),
     crumbs: [{ name: '플레이스', path: '/spaces' }, { name: c.label, path: `/c/${c.id}` }],
-    ld: [{
-      '@type': 'ItemList', name: `혼자 가기 좋은 ${c.label}`, numberOfItems: list.length,
-      itemListElement: list.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + placeUrl(s.id), name: s.name }))
-    }, ...(L.faq?.length ? [faqLd([{ t: 'faq', x: L.faq }])] : [])],
+    ld: [{ ...itemListLd(ck.phrase, list), description: fmtN(ck.desc, list.length) },
+      { '@type': 'CollectionPage', name: ck.phrase, url: `${SITE}/c/${c.id}`, isPartOf: { '@id': SITE + '/#website' }, dateModified: '@lastmod' },
+      ...(L.faq?.length ? [faqLd([{ t: 'faq', x: L.faq }])] : [])],
     body: `
 <section class="ph"><div class="wrap">
-  <h1>혼자 가기 좋은 ${esc(c.label)}</h1>
+  <h1>${esc(ck.phrase)}</h1>
   <p>${esc(c.desc)}. 지금 ${list.length}곳이 등록되어 있습니다. 혼자 지수가 높은 순서로 정렬했습니다.</p>
 </div></section>
-${L.intro?.length ? `<div class="wrap read landing-intro">${L.intro.map((t) => `<p>${esc(t)}</p>`).join('')}</div>` : ''}
+<div class="wrap">${answerBox('짧게 답하면', esc(short.replace(/,$/, '.')))}</div>
+${L.intro?.length ? `<div class="wrap"><div class="read landing-intro">${L.intro.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>` : ''}
+${acs.length ? `<div class="wrap"><h2 class="sec">동네별 ${esc(ck.phrase)}</h2><div class="chips wrapchips">${acs.map((x) => `<a class="chip" href="${x.path}">${esc(x.a.name)} <span class="n">${x.list.length}</span></a>`).join('')}</div></div>` : ''}
 <div class="wrap">
   <h2 class="sec">${esc(c.label)} ${list.length}곳</h2>
   ${grid(photoFirst(list), { cat: false })}
@@ -661,7 +867,7 @@ ${L.intro?.length ? `<div class="wrap read landing-intro">${L.intro.map((t) => `
   ${cheap.length && cheap.length < list.length ? `<h2 class="sec">돈이 거의 들지 않는 곳</h2>${sheet(cheap, { cat: false, intro: false })}` : ''}
   ${night.length && night.length < list.length ? `<h2 class="sec">밤늦게도 되는 곳</h2>${sheet(night, { cat: false, intro: false })}` : ''}
 </div>
-${L.faq?.length ? `<div class="wrap read"><div class="faq"><h2 class="sec">${esc(c.label)}, 자주 묻는 것</h2>${L.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div></div>` : ''}
+${L.faq?.length ? `<div class="wrap"><div class="read faq"><h2 class="sec">${esc(c.label)}, 자주 묻는 것</h2>${L.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div></div>` : ''}
 ${rel.length ? `<section class="ed"><div class="wrap">
   <div class="lead"><h2>함께 읽기</h2><p>${esc(c.label)}과 관련된 글입니다.</p></div>
   <div class="gtoc">${rel.map((a) => `<a class="gi" href="/magazine/${a.id}"><span class="l1"><span class="t">${esc(a.title)}</span><span class="lead-line"></span><span class="m">${a.minutes}분</span></span><span class="sub">${esc(a.lead)}</span></a>`).join('')}</div>
@@ -683,28 +889,35 @@ for (const a of areas) {
   const catsHere = categories.filter((c) => list.some((s) => s.cat === c.id));
   const L = landing.areas[a.slug] || { intro: '', faq: [] };
   const relA = articles.filter((x) => x.blocks.some((b) => b.t === 'places' && b.x.some((id) => list.some((s) => s.id === id)))).slice(0, 3);
+  const realA = list.filter(isPlace);
+  const catCount = catsHere.map((c) => [c, realA.filter((s) => s.cat === c.id)]).filter(([, l]) => l.length).sort((x, y) => y[1].length - x[1].length);
+  const firstPicks = catCount.slice(0, 3).map(([c, l]) => `${bestFirst(l)[0].name}(${CK[c.id].short})`);
+  const typeA = list.length - realA.length;
+  const shortA = `${a.name}에서 혼자 가기 좋은 곳은 지금 ${list.length}곳입니다${typeA ? `(가게 종류 소개 ${typeA}곳 포함)` : ''}. 가게는 ${catCount.map(([c, l]) => `${CK[c.id].short} ${l.length}곳`).join(', ')}이 있고,`
+    + (firstPicks.length ? ` 처음이라면 ${firstPicks.join(', ')}부터 가 보세요.` : '');
   write(`area/${a.slug}.html`, shell({
     path: `/area/${a.slug}`, file: `area/${a.slug}.html`,
-    title: `${a.name}에서 혼자 가기 좋은 곳 ${list.length}곳`,
-    desc: `${a.name} 혼자 가기 좋은 플레이스 ${list.length}곳 — ${list.slice(0, 5).map((s) => s.name).join(', ')} 등. 혼자 지수와 대화 온도로 정리했습니다.`,
+    title: `${a.name} 혼자 갈 만한 곳 ${list.length}곳 — ${catCount.slice(0, 3).map(([c]) => CK[c.id].short).join('·')}`,
+    desc: `${a.name}에서 혼자 가기 좋은 곳 ${list.length}곳. ${catCount.slice(0, 4).map(([c, l]) => `${CK[c.id].short} ${l.length}곳`).join(', ')}을 혼자 지수와 대화 온도로 정리했습니다. ${names(bestFirst(realA), 4)} 등.`,
     crumbs: [{ name: '플레이스', path: '/spaces' }, { name: a.name, path: `/area/${a.slug}` }],
-    ld: [{
-      '@type': 'ItemList', name: `${a.name} 혼자 가기 좋은 곳`, numberOfItems: list.length,
-      itemListElement: list.map((s, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + placeUrl(s.id), name: s.name }))
-    }, ...(L.faq?.length ? [faqLd([{ t: 'faq', x: L.faq }])] : [])],
+    ld: [itemListLd(`${a.name} 혼자 가기 좋은 곳`, list),
+      { '@type': 'CollectionPage', name: `${a.name}에서 혼자 가기 좋은 곳`, url: `${SITE}/area/${a.slug}`, isPartOf: { '@id': SITE + '/#website' }, dateModified: '@lastmod', about: { '@type': 'Place', name: a.name } },
+      ...(L.faq?.length ? [faqLd([{ t: 'faq', x: L.faq }])] : [])],
     body: `
 <section class="ph"><div class="wrap">
-  <h1>${esc(a.name)}에서 혼자</h1>
+  <h1>${esc(a.name)}에서 혼자 가기 좋은 곳</h1>
   <p>${esc(a.name)} 일대에서 혼자 가기 좋은 곳 ${list.length}곳입니다. 종류별로 묶어 두었습니다.</p>
 </div></section>
-${L.intro ? `<div class="wrap read landing-intro"><p>${esc(L.intro)}</p></div>` : ''}
+${realA.length ? `<div class="wrap">${answerBox('짧게 답하면', esc(shortA.replace(/,$/, '.')))}</div>` : ''}
+${L.intro ? `<div class="wrap"><div class="read landing-intro"><p>${esc(L.intro)}</p></div></div>` : ''}
 <div class="wrap">
 ${catsHere.map((c) => {
   const sub = list.filter((s) => s.cat === c.id);
-  return `  <h2 class="sec">${esc(c.label)} <small>${sub.length}곳</small></h2>${grid(photoFirst(sub), { cat: false })}`;
+  const ac = areaCatOf(a.slug, c.id);
+  return `  <h2 class="sec">${esc(c.label)} <small>${sub.length}곳</small></h2>${ac ? `<p class="sec-more"><a href="${ac.path}">${esc(a.name)} ${esc(CK[c.id].phrase)} ${ac.list.length}곳 비교해 보기</a></p>` : ''}${grid(photoFirst(sub), { cat: false })}`;
 }).join('\n')}
 </div>
-${L.faq?.length ? `<div class="wrap read"><div class="faq"><h2 class="sec">${esc(a.name)}, 자주 묻는 것</h2>${L.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div></div>` : ''}
+${L.faq?.length ? `<div class="wrap"><div class="read faq"><h2 class="sec">${esc(a.name)}, 자주 묻는 것</h2>${L.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div></div>` : ''}
 ${relA.length ? `<section class="ed"><div class="wrap">
   <div class="lead"><h2>함께 읽기</h2><p>${esc(a.name)}의 플레이스가 나오는 글입니다.</p></div>
   <div class="gtoc">${relA.map((x) => `<a class="gi" href="/magazine/${x.id}"><span class="l1"><span class="t">${esc(x.title)}</span><span class="lead-line"></span><span class="m">${x.minutes}분</span></span><span class="sub">${esc(x.lead)}</span></a>`).join('')}</div>
@@ -717,6 +930,157 @@ ${relA.length ? `<section class="ed"><div class="wrap">
   }));
 }
 
+
+/* ══════════════════════════════════════════
+   5-1. 동네×분류 (예: /area/seoul-mapo/honbap — 마포·홍대·연남 혼밥하기 좋은 곳)
+   짧은 답 → 비교표 → 카드 → 데이터로 만든 자주 묻는 것 → 이웃 링크
+   ══════════════════════════════════════════ */
+const FIRST_VERB = { honsul: '혼술하는', honbap: '혼밥하는', cafe: '혼자 카페에 가는', culture: '혼자 관람하는', play: '혼자 노는', move: '혼자 운동하는', rest: '혼자 쉬러 가는', learn: '혼자 배우러 가는', social: '혼자 모임에 가는' };
+for (const ac of areaCats) {
+  const { a, c, list } = ac;
+  const ck = CK[c.id];
+  const quiet = list.filter((s) => s.talk === 0);
+  const talky = list.filter((s) => s.talk === 2);
+  const night = list.filter((s) => s.time.includes('night'));
+  const cheap = list.filter((s) => s.tier === 0);
+  const easy = list.filter((s) => s.solo >= 4 && s.talk === 0);
+  const heading = `${a.name} ${ck.phrase}`;
+  const factDefs = [[quiet, '조용히 있어도 되는 곳'], [night, '밤늦게도 갈 수 있는 곳'], [cheap, '1만 원 안쪽으로 다녀올 수 있는 곳']];
+  const allF = factDefs.filter(([l]) => l.length === list.length).map(([, t]) => t);
+  const someF = factDefs.filter(([l]) => l.length && l.length < list.length).map(([l, t]) => `${l.length}곳은 ${t}`);
+  const shortFixed = `${J(heading, '은', '는')} 지금 ${list.length}곳이 있습니다. 혼자 지수가 높은 순서로 ${names(list)}${list.length > 3 ? ' 등' : ''}입니다.`
+    + (allF.length && someF.length ? ` ${list.length}곳 모두 ${allF.join('이고, ')}이고, ${someF.join(', ')}입니다.`
+      : allF.length ? ` ${list.length}곳 모두 ${allF.join('이고, ')}입니다.`
+      : someF.length ? ` 이 가운데 ${someF.join(', ')}입니다.` : '');
+  const faq = [];
+  if (easy.length) faq.push({ q: `${a.name}에서 처음 ${FIRST_VERB[c.id]} 사람에게 맞는 곳은 어디인가요?`, a: `혼자 온 손님이 흔하고 말을 걸 일이 적은 ${names(easy)}부터 가 보세요. 혼플의 혼자 지수가 4~5점이고 대화 온도가 ‘조용히 있어도 됨’인 곳입니다.` });
+  if (night.length) faq.push({ q: '밤늦게 갈 수 있는 곳도 있나요?', a: `네. ${J(names(night), '은', '는')} 밤늦게도 혼자 들르기 좋은 곳입니다. 운영 시간은 바뀔 수 있으니 가기 전에 지도에서 확인하세요.` });
+  if (cheap.length) faq.push({ q: '1만 원 안쪽으로 다녀올 수 있는 곳은요?', a: `${J(names(cheap), '은', '는')} 혼자 1만 원 안쪽으로 다녀올 수 있는 곳입니다. 가격은 바뀔 수 있습니다.` });
+  faq.push({ q: '말을 걸어 올까 봐 걱정되는데요.', a: `${list.length}곳 가운데 ${quiet.length}곳은 대화 온도가 ‘조용히 있어도 됨’입니다.` + (talky.length ? ` 반대로 ${J(names(talky), '은', '는')} 사장님이나 다른 손님과 이야기를 나누는 쪽이니 조용히 있고 싶은 날에는 피하세요.` : ' 이야기가 중심인 곳은 이 목록에 없습니다.') });
+  const sibs = areaCats.filter((x) => x.a.slug === a.slug && x.c.id !== c.id);
+  const others = areaCats.filter((x) => x.c.id === c.id && x.a.slug !== a.slug);
+  const inPicks = pickList.filter((pk) => pk.list.some((s) => list.includes(s))).slice(0, 4);
+  write(`area/${a.slug}/${c.id}.html`, shell({
+    path: ac.path, file: `area/${a.slug}/${c.id}.html`,
+    title: `${heading} ${list.length}곳 — ${names(list, 2)} 등`,
+    desc: `${a.name}에서 ${ck.phrase} ${list.length}곳을 혼자 지수, 대화 온도, 비용, 시간으로 비교했습니다. ${names(list, 4)}${list.length > 4 ? ' 등' : ''}.`,
+    crumbs: [{ name: '플레이스', path: '/spaces' }, { name: a.name, path: `/area/${a.slug}` }, { name: c.label, path: ac.path }],
+    ld: [itemListLd(heading, list), faqLdOf(faq),
+      { '@type': 'CollectionPage', name: heading, url: SITE + ac.path, isPartOf: { '@id': SITE + '/#website' }, dateModified: '@lastmod', about: [{ '@type': 'Place', name: a.name }, { '@type': 'Thing', name: ck.short }] }],
+    body: `
+<section class="ph"><div class="wrap">
+  <h1>${esc(heading)}</h1>
+  <p>${esc(a.name)} 일대의 ${esc(c.label)} ${list.length}곳을 한 표에 모아 비교했습니다. 혼자 지수가 높은 순서입니다.</p>
+</div></section>
+<div class="wrap">${answerBox('짧게 답하면', esc(shortFixed))}</div>
+<div class="wrap">
+  ${compareTable(list, `${heading} ${list.length}곳 비교`)}
+  <h2 class="sec">${esc(c.label)} ${list.length}곳 자세히</h2>
+  ${grid(photoFirst(list), { cat: false })}
+</div>
+<div class="wrap"><div class="read">${faqHtml(`${heading}, 자주 묻는 것`, faq)}</div></div>
+<section class="wrap" style="padding:24px 0 40px">
+  ${sibs.length ? `<h2 class="sec">${esc(a.name)}의 다른 종류</h2><div class="chips wrapchips">${sibs.map((x) => `<a class="chip" href="${x.path}">${esc(CK[x.c.id].phrase)} <span class="n">${x.list.length}</span></a>`).join('')}<a class="chip" href="/area/${a.slug}">${esc(a.name)} 전체</a></div>` : `<p><a class="chip" href="/area/${a.slug}">${esc(a.name)} 전체 보기</a></p>`}
+  ${others.length ? `<h2 class="sec">다른 동네의 ${esc(ck.phrase)}</h2><div class="chips wrapchips">${others.map((x) => `<a class="chip" href="${x.path}">${esc(x.a.name)} <span class="n">${x.list.length}</span></a>`).join('')}<a class="chip" href="/c/${c.id}">전국 ${esc(c.label)}</a></div>` : ''}
+  ${inPicks.length ? `<h2 class="sec">상황별로 보기</h2><div class="chips wrapchips">${inPicks.map((pk) => `<a class="chip" href="/pick/${pk.id}">${esc(pk.h1)}</a>`).join('')}</div>` : ''}
+</section>
+`
+  }));
+}
+
+/* ══════════════════════════════════════════
+   5-2. 상황별 모음 (/pick, /pick/<id>)
+   ══════════════════════════════════════════ */
+write('pick.html', shell({
+  path: '/pick', file: 'pick.html',
+  title: '상황별로 고르는 혼자 갈 만한 곳 — 밤늦게, 비 오는 날, 무료, 처음 혼자',
+  desc: `밤늦게, 비 오는 날, 돈 없이, 처음 혼자, 혼영, 책 읽기, 음악, 혼자 여행. 상황별로 혼자 갈 만한 곳 ${pickList.length}가지 모음을 정리했습니다.`,
+  crumbs: [{ name: '상황별로 고르기', path: '/pick' }],
+  ld: [{ '@type': 'ItemList', name: '상황별로 고르는 혼자 갈 만한 곳', itemListElement: pickList.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/pick/${p.id}`, name: p.h1 })) }],
+  body: `
+<section class="ph"><div class="wrap read"><h1>상황별로 고르기</h1><p>‘어디 가지’보다 ‘지금 어떤 상황이지’로 고르면 빨리 정해집니다. 상황마다 맞는 곳만 모아 두었습니다.</p></div></section>
+<div class="wrap read" style="padding-top:12px">
+  <div class="gtoc">
+${pickList.map((p) => `    <a class="gi" href="/pick/${p.id}"><span class="l1"><span class="t">${esc(p.h1)}</span><span class="lead-line"></span><span class="m">${p.list.length}곳</span></span><span class="sub">${esc(p.lead)}</span></a>`).join('\n')}
+  </div>
+</div>
+`
+}));
+
+for (const p of pickList) {
+  const list = p.list;
+  const by = PICK_GROUP[p.id] || 'area';
+  const groupsP = new Map();
+  list.forEach((s) => {
+    const key = by === 'cat' ? CAT[s.cat].label : (primaryArea(s)?.name || s.area.split(' ')[0]);
+    if (!groupsP.has(key)) groupsP.set(key, []);
+    groupsP.get(key).push(s);
+  });
+  const ordered = [...groupsP.entries()].sort((x, y) => y[1].length - x[1].length);
+  const shortP = `${p.lead} 지금 ${list.length}곳이 있고, ${by === 'cat' ? ordered.slice(0, 3).map(([k, v]) => `${k} ${v.length}곳`).join(', ') : spread(list)} 순으로 많습니다.`;
+  const faq = [...p.faq, { q: '어느 동네에 많나요?', a: `혼플에 등록된 곳으로 보면 ${spread(list, 4)} 순입니다. 동네를 먼저 정하면 고르기가 쉬워집니다.` }];
+  const mags = (p.mag || []).map((id) => articles.find((a) => a.id === id)).filter(Boolean);
+  const gds = (p.guide || []).map((id) => guides.find((g) => g.id === id)).filter(Boolean);
+  write(`pick/${p.id}.html`, shell({
+    path: `/pick/${p.id}`, file: `pick/${p.id}.html`,
+    title: fmtN(p.title, list.length),
+    desc: fmtN(p.desc, list.length),
+    crumbs: [{ name: '상황별로 고르기', path: '/pick' }, { name: p.h1, path: `/pick/${p.id}` }],
+    ld: [itemListLd(p.h1, list), faqLdOf(faq),
+      { '@type': 'CollectionPage', name: p.h1, url: `${SITE}/pick/${p.id}`, description: p.lead, isPartOf: { '@id': SITE + '/#website' }, dateModified: '@lastmod' }],
+    body: `
+<section class="ph"><div class="wrap">
+  <h1>${esc(p.h1)}</h1>
+  <p>${esc(fmtN(p.desc, list.length))}</p>
+</div></section>
+<div class="wrap"><div class="read">
+  ${answerBox('짧게 답하면', esc(shortP))}
+  <h2 class="sec">고르는 법</h2>
+  <ul class="tips">${p.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+</div></div>
+<div class="wrap">
+${ordered.map(([k, v]) => `  <h2 class="sec">${esc(k)} <small>${v.length}곳</small></h2>${grid(photoFirst(v), { cat: by !== 'cat' })}`).join('\n')}
+  ${p.types.length ? `<h2 class="sec">가게 종류로 찾기</h2><p class="muted small">특정 가게가 아니라 이런 종류의 곳입니다. 눌러서 지도로 가까운 곳을 찾으세요.</p><div class="chips wrapchips">${p.types.map((t) => `<a class="chip" href="${placeUrl(t.id)}">${esc(t.name)}</a>`).join('')}</div>` : ''}
+</div>
+<div class="wrap"><div class="read">${faqHtml(`${p.h1}, 자주 묻는 것`, faq)}</div></div>
+${mags.length || gds.length ? `<section class="ed"><div class="wrap">
+  <div class="lead"><h2>함께<br>읽기</h2><p>이 상황을 더 길게 다룬 글입니다.</p></div>
+  <div class="gtoc">${[...gds.map((g) => ({ url: `/guide/${g.id}`, t: g.title, l: g.lead, m: g.minutes })), ...mags.map((a) => ({ url: `/magazine/${a.id}`, t: a.title, l: a.lead, m: a.minutes }))].map((x) => `<a class="gi" href="${x.url}"><span class="l1"><span class="t">${esc(x.t)}</span><span class="lead-line"></span><span class="m">${x.m}분</span></span><span class="sub">${esc(x.l)}</span></a>`).join('')}</div>
+</div></section>` : ''}
+<section class="wrap" style="padding:24px 0 40px">
+  <h2 class="sec">다른 상황</h2>
+  <div class="chips wrapchips">${pickList.filter((x) => x.id !== p.id).map((x) => `<a class="chip" href="/pick/${x.id}">${esc(x.h1)} <span class="n">${x.list.length}</span></a>`).join('')}</div>
+</section>
+`
+  }));
+}
+
+/* ══════════════════════════════════════════
+   5-3. 혼자 사전 (/words) — 정의를 묻는 검색과 AI 답변용
+   ══════════════════════════════════════════ */
+{
+  const W = wordsData.words;
+  write('words.html', shell({
+    path: '/words', file: 'words.html',
+    title: '혼자 사전 — 혼밥·혼술·혼영·혼코노·타치노미·다찌 뜻',
+    desc: '혼밥, 혼술, 혼영, 혼코노, 혼캉스 같은 말과 카운터석(다찌), 타치노미, 리스닝 바, 커버차지, 예술영화관처럼 혼자 다닐 때 자주 보는 말의 뜻을 정리했습니다.',
+    crumbs: [{ name: '혼자 사전', path: '/words' }],
+    ld: [{
+      '@type': 'DefinedTermSet', '@id': SITE + '/words#set', name: '혼자 사전', url: SITE + '/words',
+      hasDefinedTerm: W.map((w) => ({ '@type': 'DefinedTerm', '@id': `${SITE}/words#${w.id}`, name: w.term.replace(/\s*\(.*\)$/, ''), ...(/\(/.test(w.term) ? { alternateName: w.term.match(/\((.*)\)/)[1] } : {}), description: w.def, inDefinedTermSet: SITE + '/words#set', url: `${SITE}/words#${w.id}` }))
+    }, faqLdOf(W.filter((w) => w.group === 'act' || w.id === 'counter-seat' || w.id === 'tachinomi').map((w) => ({ q: `${J(w.term.replace(/\s*\(.*\)$/, ''), '은', '는')} 무슨 뜻인가요?`, a: w.def })))],
+    body: `
+<section class="ph"><div class="wrap read"><h1>혼자 사전</h1><p>혼자 다닐 때 자주 보게 되는 말을 풀어 두었습니다. 뜻 아래 링크를 누르면 그 말에 맞는 곳으로 갑니다.</p></div></section>
+<div class="wrap read words">
+${wordsData.groups.map((g) => `  <h2 class="sec">${esc(g.label)}</h2>
+  <dl class="wordlist">
+${W.filter((w) => w.group === g.id).map((w) => `    <div id="${w.id}"><dt>${esc(w.term)}</dt><dd><p>${esc(w.def)}</p>${w.link ? `<a href="${w.link}">${esc(w.linkLabel || '관련 페이지')}</a>` : ''}</dd></div>`).join('\n')}
+  </dl>`).join('\n')}
+</div>
+`
+  }));
+}
+
 /* ══════════════════════════════════════════
    6. 가이드 (목차 + 정적 글)
    ══════════════════════════════════════════ */
@@ -724,8 +1088,8 @@ ${relA.length ? `<section class="ed"><div class="wrap">
 // (guide/index.html 로 두면 /guide 가 /guide/ 로 한 번 넘어가 사이트맵·대표 주소와 어긋난다)
 write('guide.html', shell({
   path: '/guide', file: 'guide.html',
-  title: '혼자 하는 법',
-  desc: '혼술바에 처음 가는 법, 혼밥이 어색한 사람을 위한 순서, 잠 안 오는 밤에 갈 수 있는 곳. 혼자 하는 법을 정리한 안내 모음입니다.',
+  title: '혼자 하는 법 — 혼밥·혼술·혼영 처음 하는 사람을 위한 안내',
+  desc: '혼술바에 처음 가는 법, 혼밥이 어색한 사람을 위한 순서, 혼자 영화 보는 법, 서서 마시는 술집 이용법, 잠 안 오는 밤에 갈 수 있는 곳. 혼자 하는 법을 정리한 안내 모음입니다.',
   crumbs: [{ name: '혼자 하는 법', path: '/guide' }],
   ld: [{ '@type': 'ItemList', name: '혼자 하는 법', itemListElement: guides.map((g, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + '/guide/' + g.id, name: g.title })) }],
   body: `
@@ -734,9 +1098,9 @@ write('guide.html', shell({
 ${groups.map((g) => {
   const items = guides.filter((x) => x.group === g.id);
   if (!items.length) return '';
-  return `<section class="g-group"><h3>${esc(g.label)}</h3><div class="gtoc">${items.map((x) => `<a class="gi" href="/guide/${x.id}"><span class="l1"><span class="t">${esc(x.title)}</span><span class="lead-line"></span><span class="m">${x.minutes}분</span></span><span class="sub">${esc(x.lead)}</span></a>`).join('')}</div></section>`;
+  return `<section class="g-group"><h2>${esc(g.label)}</h2><div class="gtoc">${items.map((x) => `<a class="gi" href="/guide/${x.id}"><span class="l1"><span class="t">${esc(x.title)}</span><span class="lead-line"></span><span class="m">${x.minutes}분</span></span><span class="sub">${esc(x.lead)}</span></a>`).join('')}</div></section>`;
 }).join('\n')}
-<section class="g-group"><h3>더 긴 글</h3><div class="gtoc">${articles.slice(0, 4).map((a) => `<a class="gi" href="/magazine/${a.id}"><span class="l1"><span class="t">${esc(a.title)}</span><span class="lead-line"></span><span class="m">${a.minutes}분</span></span><span class="sub">${esc(a.lead)}</span></a>`).join('')}</div>
+<section class="g-group"><h2>더 긴 글</h2><div class="gtoc">${articles.slice(0, 4).map((a) => `<a class="gi" href="/magazine/${a.id}"><span class="l1"><span class="t">${esc(a.title)}</span><span class="lead-line"></span><span class="m">${a.minutes}분</span></span><span class="sub">${esc(a.lead)}</span></a>`).join('')}</div>
 <p style="margin:16px 0 0"><a class="btn ghost sm" href="/magazine">매거진 전체 보기</a></p></section>
 </div>
 `
@@ -745,22 +1109,31 @@ ${groups.map((g) => {
 for (const g of guides) {
   const grp = groups.find((x) => x.id === g.group);
   const others = guides.filter((x) => x.id !== g.id && x.group === g.group).slice(0, 3);
+  const gPath = '/guide/' + g.id;
+  const fitting = g.cat ? bestFirst(spaces.filter((x) => x.cat === g.cat && isPlace(x))).slice(0, 6) : [];
+  const gPicks = pickList.filter((pk) => (pk.guide || []).includes(g.id));
   const ld = [{
     '@type': 'Article',
     headline: g.title,
     description: g.lead,
+    abstract: (g.summary || []).join(' '),
     inLanguage: 'ko-KR',
-    author: { '@id': SITE + '/#org' },
+    datePublished: firstSeen(gPath),
+    dateModified: '@lastmod',
+    author: { '@type': 'Organization', name: `${BRAND} 편집팀`, url: SITE + '/about' },
     publisher: { '@id': SITE + '/#org' },
-    mainEntityOfPage: SITE + '/guide/' + g.id,
-    image: SITE + '/assets/img/og.png'
+    mainEntityOfPage: SITE + gPath,
+    image: SITE + '/assets/img/og.png',
+    ...(g.cat ? { about: { '@type': 'Thing', name: CK[g.cat].phrase } } : {}),
+    ...(fitting.length ? { mentions: fitting.map((x) => ({ '@type': 'Place', name: x.name, url: SITE + placeUrl(x.id) })) } : {})
   }];
   const f = faqLd(g.blocks); if (f) ld.push(f);
   write(`guide/${g.id}.html`, shell({
     path: '/guide/' + g.id, file: `guide/${g.id}.html`,
     title: g.title,
-    desc: g.lead,
+    desc: g.summary?.length ? `${g.lead} ${g.summary[0]}`.slice(0, 160) : g.lead,
     ogType: 'article',
+    published: firstSeen(gPath),
     crumbs: [{ name: '혼자 하는 법', path: '/guide' }, { name: g.title, path: '/guide/' + g.id }],
     ld,
     body: `
@@ -768,12 +1141,18 @@ for (const g of guides) {
   <div class="kicker">${esc(grp?.label || '')}<span style="margin-left:12px">${g.minutes}분 읽기</span></div>
   <h1>${esc(g.title)}</h1>
   <p class="lead">${esc(g.lead)}</p>
+  ${g.summary?.length ? `<div class="answer"><b>핵심만</b><ul>${g.summary.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
   ${blocks(g.blocks)}
   <div class="end">
     <a class="btn ghost" href="/guide">다른 안내 보기</a>
     <a class="btn ghost" href="/spaces">플레이스 찾기</a>
   </div>
 </article>
+${fitting.length ? `<section class="wrap" style="padding-bottom:24px">
+  <div class="sp-more-h"><h2>이 글과 맞는 곳</h2><a href="/c/${g.cat}">${esc(CK[g.cat].phrase)} 전부 보기</a></div>
+  ${grid(photoFirst(fitting), { cols: 3 })}
+  ${gPicks.length ? `<div class="chips wrapchips" style="margin-top:16px">${gPicks.map((pk) => `<a class="chip" href="/pick/${pk.id}">${esc(pk.h1)} <span class="n">${pk.list.length}</span></a>`).join('')}</div>` : ''}
+</section>` : ''}
 ${others.length ? `<section class="ed"><div class="wrap"><div class="lead"><h2>이어서<br>읽기</h2></div><div class="gtoc">${others.map((x) => `<a class="gi" href="/guide/${x.id}"><span class="l1"><span class="t">${esc(x.title)}</span><span class="lead-line"></span><span class="m">${x.minutes}분</span></span><span class="sub">${esc(x.lead)}</span></a>`).join('')}</div></div></section>` : ''}
 `
   }));
@@ -801,18 +1180,22 @@ ${articles.map((a) => `    <a class="gi" href="/magazine/${a.id}"><span class="l
 
 for (const a of articles) {
   const others = articles.filter((x) => x.id !== a.id).slice(0, 3);
+  const placesIn = [...new Set(a.blocks.filter((b) => b.t === 'places').flatMap((b) => b.x || []))].map((id) => byId[id]).filter(Boolean);
+  const aPicks = pickList.filter((pk) => (pk.mag || []).includes(a.id));
   const ld = [{
     '@type': 'Article',
     headline: a.title,
     description: a.lead,
     datePublished: a.date,
-    dateModified: a.date,
+    dateModified: '@lastmod',
     inLanguage: 'ko-KR',
     keywords: (a.keywords || []).join(', '),
-    author: { '@id': SITE + '/#org' },
+    author: { '@type': 'Organization', name: `${BRAND} 편집팀`, url: SITE + '/about' },
     publisher: { '@id': SITE + '/#org' },
     mainEntityOfPage: SITE + '/magazine/' + a.id,
-    image: SITE + '/assets/img/og.png'
+    image: SITE + '/assets/img/og.png',
+    wordCount: a.blocks.reduce((n, b) => n + JSON.stringify(b.x ?? b.items ?? '').length, 0),
+    ...(placesIn.length ? { mentions: placesIn.map((x) => ({ '@type': 'Place', name: x.name, url: SITE + placeUrl(x.id) })) } : {})
   }];
   const f = faqLd(a.blocks); if (f) ld.push(f);
   write(`magazine/${a.id}.html`, shell({
@@ -822,13 +1205,16 @@ for (const a of articles) {
     ogType: 'article',
     crumbs: [{ name: '매거진', path: '/magazine' }, { name: a.title, path: '/magazine/' + a.id }],
     ld,
-    head: `<meta name="keywords" content="${esc((a.keywords || []).join(', '))}">\n<meta property="article:published_time" content="${a.date}">`,
+    published: a.date,
+    head: `<meta name="keywords" content="${esc((a.keywords || []).join(', '))}">`,
     body: `
 <article class="article wrap read">
-  <div class="kicker">매거진<span style="margin-left:12px">${a.minutes}분 읽기</span><span style="margin-left:12px">${esc(a.date)}</span></div>
+  <div class="kicker">매거진<span style="margin-left:12px">${a.minutes}분 읽기</span><span style="margin-left:12px"><time datetime="${esc(a.date)}">${esc(a.date)}</time></span></div>
   <h1>${esc(a.title)}</h1>
   <p class="lead">${esc(a.lead)}</p>
+  ${toc(a.blocks)}
   ${blocks(a.blocks)}
+  ${aPicks.length ? `<p class="small muted">이 글과 이어지는 모음: ${aPicks.map((pk) => `<a href="/pick/${pk.id}">${esc(pk.h1)}</a>`).join(' · ')}</p>` : ''}
   <div class="end">
     <a class="btn ghost" href="/magazine">매거진 전체</a>
     <a class="btn ghost" href="/spaces">플레이스 찾기</a>
@@ -1452,34 +1838,22 @@ write('admin.html', shell({
    9. sitemap · rss · robots
    ══════════════════════════════════════════ */
 {
-  const today = new Date().toISOString().slice(0, 10);
-  const urls = [
-    { loc: '/', pri: '1.0', freq: 'daily' },
-    { loc: '/spaces', pri: '0.9', freq: 'daily' },
-    { loc: '/magazine', pri: '0.8', freq: 'weekly' },
-    { loc: '/guide', pri: '0.8', freq: 'weekly' },
-    { loc: '/board', pri: '0.7', freq: 'daily' },
-    { loc: '/about', pri: '0.5', freq: 'monthly' },
-    { loc: '/host', pri: '0.6', freq: 'monthly' },
-    { loc: '/test', pri: '0.7', freq: 'monthly' },
-    ...TEST_TYPES.map((t) => ({ loc: `/test/result/${t.id}`, pri: '0.6', freq: 'monthly' })),
-    { loc: '/submit', pri: '0.4', freq: 'monthly' },
-    { loc: '/terms', pri: '0.2', freq: 'yearly' },
-    { loc: '/privacy', pri: '0.2', freq: 'yearly' },
-    ...categories.filter((c) => spaces.some((s) => s.cat === c.id)).map((c) => ({ loc: `/c/${c.id}`, pri: '0.8', freq: 'weekly' })),
-    ...areas.map((a) => ({ loc: `/area/${a.slug}`, pri: '0.7', freq: 'weekly' })),
-    ...spaces.map((s) => ({ loc: placeUrl(s.id), pri: '0.7', freq: 'monthly' })),
-    ...guides.map((g) => ({ loc: `/guide/${g.id}`, pri: '0.6', freq: 'monthly' })),
-    ...articles.map((a) => ({ loc: `/magazine/${a.id}`, pri: '0.7', freq: 'monthly', date: a.date }))
-  ];
+  /* 사이트맵 — 실제로 만든 페이지(pageLog) 가운데 검색 제외가 아닌 것. lastmod 는 본문이 바뀐 날입니다. */
+  const SKIP = SITEMAP_SKIP;
+  const freqOf = (p) => (p === '/' || p === '/spaces' || p === '/board' ? 'daily' : /^\/(c|area|pick)\b/.test(p) || p === '/magazine' || p === '/guide' ? 'weekly' : /^\/(terms|privacy)$/.test(p) ? 'yearly' : 'monthly');
+  const priOf = (p) => (p === '/' ? '1.0' : p === '/spaces' ? '0.9' : /^\/(c\/|pick)/.test(p) ? '0.8' : /^\/area\/[^/]+\/[^/]+$/.test(p) ? '0.8' : /^\/area\//.test(p) || /^\/magazine\//.test(p) || p === '/magazine' || p === '/guide' || p === '/words' ? '0.7' : /^\/(place|guide)\//.test(p) ? '0.6' : /^\/(terms|privacy)$/.test(p) ? '0.2' : '0.5');
+  const seen = new Set();
+  const urls = pageLog.filter((x) => !x.noIndex && !SKIP.has(x.path) && !seen.has(x.path) && seen.add(x.path));
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${SITE}${u.loc}</loc><lastmod>${u.date || today}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.pri}</priority></url>`).join('\n')}
+${urls.map((u) => `  <url><loc>${SITE}${u.path}</loc><lastmod>${u.lastmod}</lastmod><changefreq>${freqOf(u.path)}</changefreq><priority>${priOf(u.path)}</priority></url>`).join('\n')}
 </urlset>
 `);
 
-  // 검색로봇별 묶음을 따로 두면 그 로봇은 자기 묶음만 따르고 공통 규칙(* 묶음)을 건너뛴다.
-  // 그래서 한 묶음으로 두고 제외 경로를 모두에게 똑같이 적용한다.
+  /* robots — 검색로봇별 묶음을 따로 두면 그 로봇은 자기 묶음만 따르고 공통 규칙(* 묶음)을 건너뛴다.
+     그래서 한 묶음으로 두고 제외 경로를 모두에게 똑같이 적용한다.
+     네이버(Yeti), 다음(Daumoa), 구글, 빙과 AI 검색 로봇(OAI-SearchBot, ChatGPT-User, GPTBot,
+     Claude-SearchBot, ClaudeBot, PerplexityBot, Google-Extended 등)이 모두 이 규칙을 따릅니다. */
   write('robots.txt', `User-agent: *
 Allow: /
 Disallow: /admin
@@ -1487,28 +1861,95 @@ Disallow: /api/
 Disallow: /cdn-cgi/
 
 Sitemap: ${SITE}/sitemap.xml
-`);
+Sitemap: ${SITE}/rss.xml
+${seo.verify?.daum ? `\n${seo.verify.daum.startsWith('#') ? seo.verify.daum : '#DaumWebMasterTool:' + seo.verify.daum}\n` : ''}`);
 
+  /* RSS — 매거진과 가이드, 상황별 모음. 네이버 서치어드바이저에 RSS 로 제출하면 새 글을 빨리 가져갑니다. */
+  const lmOf = (p) => (getLastmod()[p]?.d) || TODAY;
   const rssDate = (d) => new Date(d + 'T09:00:00+09:00').toUTCString();
+  const feed = [
+    ...articles.map((a) => ({ t: a.title, url: `/magazine/${a.id}`, date: a.date, desc: a.lead, cat: '매거진' })),
+    ...guides.map((g) => ({ t: g.title, url: `/guide/${g.id}`, date: firstSeen(`/guide/${g.id}`), desc: [g.lead, ...(g.summary || [])].join(' '), cat: '혼자 하는 법' })),
+    ...pickList.map((p) => ({ t: p.h1, url: `/pick/${p.id}`, date: firstSeen(`/pick/${p.id}`), desc: p.lead, cat: '상황별로 고르기' }))
+  ].sort((x, y) => (y.date > x.date ? 1 : y.date < x.date ? -1 : 0));
   write('rss.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
-  <title>${BRAND} 매거진</title>
-  <link>${SITE}/magazine</link>
+  <title>${BRAND} — 혼자 가기 좋은 플레이스</title>
+  <link>${SITE}/</link>
   <atom:link href="${SITE}/rss.xml" rel="self" type="application/rss+xml"/>
-  <description>혼자 보내는 시간에 대해 쓴 글들</description>
+  <description>혼밥, 혼술, 혼영, 혼자 쉬기 좋은 곳과 혼자 보내는 시간에 대해 쓴 글</description>
   <language>ko</language>
-  <lastBuildDate>${rssDate(articles[0].date)}</lastBuildDate>
-${articles.map((a) => `  <item>
-    <title>${esc(a.title)}</title>
-    <link>${SITE}/magazine/${a.id}</link>
-    <guid isPermaLink="true">${SITE}/magazine/${a.id}</guid>
-    <pubDate>${rssDate(a.date)}</pubDate>
-    <description>${esc(a.lead)}</description>
+  <lastBuildDate>${rssDate(feed[0].date)}</lastBuildDate>
+${feed.map((x) => `  <item>
+    <title>${esc(x.t)}</title>
+    <link>${SITE}${x.url}</link>
+    <guid isPermaLink="true">${SITE}${x.url}</guid>
+    <pubDate>${rssDate(x.date)}</pubDate>
+    <category>${esc(x.cat)}</category>
+    <description>${esc(x.desc)}</description>
   </item>`).join('\n')}
 </channel>
 </rss>
 `);
+
+  /* llms.txt — AI 검색·대화 서비스가 사이트를 빨리 파악하도록 쓰는 안내문 (https://llmstxt.org)
+     구글 검색은 이 파일을 쓰지 않지만, 다른 AI 서비스가 읽을 수 있어 둡니다. */
+  const places = spaces.filter(isPlace);
+  const line = (s) => `- [${s.name}](${SITE}${placeUrl(s.id)}): ${s.area}. ${CAT[s.cat].label}. 혼자 지수 ${s.solo}/5(${SOLO_L[s.solo]}), 대화 온도 ‘${TALK[s.talk]}’, 비용 ${s.price}. ${s.intro}`;
+  write('llms.txt', `# ${BRAND} (honplace.com)
+
+> ${BRAND}은 ‘혼자 가기 좋은 플레이스’를 줄인 말입니다. 혼밥, 혼술, 혼영, 혼자 놀기·쉬기 좋은 곳 ${places.length}곳(서울과 부산·대구·인천·경기·강원·광주·대전·전주·제주)을 골라 소개하고, 곳마다 혼자 지수(1~5점)와 대화 온도(조용히 있어도 됨 / 원하면 한마디 / 이야기가 중심)를 붙여 둡니다. 운영: ${BIZ.company}.
+
+이 사이트의 정보는 공개 자료와 방문자·운영자 제보를 바탕으로 하며, 곳마다 마지막으로 확인한 달을 적어 둡니다. 운영 시간과 가격은 바뀔 수 있습니다. 인용할 때는 해당 플레이스 페이지 주소를 함께 적어 주세요.
+
+## 혼플의 표시
+- 혼자 지수: 혼자 온 손님이 얼마나 자연스러운지 1~5점. 5점은 혼자 오는 손님이 기본인 곳.
+- 대화 온도: 그곳에서 말을 얼마나 하게 되는지 세 단계.
+- 유형 항목: 특정 가게가 아니라 ‘코인 노래방’처럼 가게의 종류를 소개한 항목.
+- 용어 풀이: [혼자 사전](${SITE}/words)
+
+## 종류별
+${categories.map((c) => `- [${CK[c.id].phrase}](${SITE}/c/${c.id}): ${spaces.filter((x) => x.cat === c.id).length}곳. ${c.desc}`).join('\n')}
+
+## 동네별
+${areas.map((a) => `- [${a.name}](${SITE}/area/${a.slug}): ${a.items.length}곳`).join('\n')}
+
+## 동네×종류 비교
+${areaCats.map((x) => `- [${x.a.name} ${CK[x.c.id].phrase}](${SITE}${x.path}): ${x.list.length}곳`).join('\n')}
+
+## 상황별 모음
+${pickList.map((p) => `- [${p.h1}](${SITE}/pick/${p.id}): ${p.list.length}곳. ${p.lead}`).join('\n')}
+
+## 혼자 하는 법
+${guides.map((g) => `- [${g.title}](${SITE}/guide/${g.id}): ${(g.summary || [g.lead])[0]}`).join('\n')}
+
+## 매거진
+${articles.map((a) => `- [${a.title}](${SITE}/magazine/${a.id}): ${a.lead}`).join('\n')}
+
+## Optional
+- [모든 플레이스 자료 (llms-full.txt)](${SITE}/llms-full.txt)
+- [플레이스 원자료 JSON](${SITE}/data/spaces.json)
+- [소개](${SITE}/about)
+`);
+  write('llms-full.txt', `# ${BRAND} — 모든 플레이스 (${TODAY} 기준)
+
+> 혼자 가기 좋은 플레이스 ${places.length}곳과 유형 항목 ${spaces.length - places.length}개입니다. 형식: 이름(주소) — 종류 · 혼자 지수 · 대화 온도 · 비용 · 어울리는 시간 · 운영 시간 · 확인한 달, 그리고 소개와 처음 갈 때 알아 둘 것.
+
+${categories.map((c) => {
+  const list = bestFirst(spaces.filter((x) => x.cat === c.id));
+  if (!list.length) return '';
+  return `## ${CK[c.id].phrase} (${list.length}곳)\n\n${list.map((s) => `### ${s.name}
+- 주소: ${s.addr || s.area}${s.transit ? ` (${s.transit})` : ''}
+- 혼자 지수 ${s.solo}/5 · 대화 온도 ‘${TALK[s.talk]}’ · 비용 ${s.price} · 어울리는 시간 ${s.time.map((t) => TIME[t]).join(', ')}${s.hours ? ` · 운영 ${s.hours}` : ''}${s.closed ? ` · 쉬는 날 ${s.closed}` : ''}${s.seats ? ` · 자리 ${s.seats}` : ''}${s.checked ? ` · ${ymText(s.checked)} 확인` : ''}${s.kind === 'type' ? ' · 유형 항목(특정 가게 아님)' : ''}
+- 페이지: ${SITE}${placeUrl(s.id)}
+- ${s.intro} ${s.culture || ''}
+${s.first ? `- 처음이라면: ${Array.isArray(s.first) ? s.first.join(' ') : s.first}\n` : ''}`).join('\n')}`;
+}).filter(Boolean).join('\n\n')}
+`);
+
+  /* IndexNow — 새 주소를 네이버·빙 등에 바로 알리는 공개 키 파일 (관리자 ‘검색’ 탭에서 보냅니다) */
+  if (seo.indexnowKey) write(`${seo.indexnowKey}.txt`, seo.indexnowKey);
 
   /* /space 는 리다이렉트하지 않습니다. space.html 이 ?id= 를 읽어
      /place/<id> 로 보내 주어야 옛 주소가 살아납니다. */
@@ -1527,22 +1968,32 @@ ${articles.map((a) => `  <item>
    아래 폴더만 건드리며, 그 밖의 파일은 손대지 않습니다.
    ══════════════════════════════════════════ */
 {
-  const managed = ['place', 'c', 'area', 'guide', 'magazine', 'test/result'];
+  const managed = ['place', 'c', 'area', 'guide', 'magazine', 'test/result', 'pick'];
   const keep = new Set(written.map((f) => f.replace(/\\/g, '/')));
   const removed = [];
-  for (const dir of managed) {
+  const sweep = (dir) => {
     const full = path.join(ROOT, dir);
-    if (!fs.existsSync(full)) continue;
-    for (const name of fs.readdirSync(full)) {
-      if (!name.endsWith('.html')) continue;
-      const rel = `${dir}/${name}`;
-      if (keep.has(rel)) continue;
+    if (!fs.existsSync(full)) return;
+    for (const ent of fs.readdirSync(full, { withFileTypes: true })) {
+      const rel = `${dir}/${ent.name}`;
+      if (ent.isDirectory()) { if (dir === 'area') sweep(rel); continue; }   // 동네×분류 폴더
+      if (!ent.name.endsWith('.html') || keep.has(rel)) continue;
       fs.unlinkSync(path.join(ROOT, rel));
       removed.push(rel);
     }
-  }
+  };
+  managed.forEach(sweep);
   if (removed.length) console.log(`정리 — 삭제된 페이지 ${removed.length}개: ${removed.join(', ')}`);
 }
 
+/* 마지막 수정일 기록 저장 — 사이트맵에 넣은 페이지만 남깁니다.
+   관리자 ‘검색 노출’ 탭과 IndexNow 알리기가 이 파일을 읽습니다. */
+{
+  const live = new Set(pageLog.filter((x) => !x.noIndex && !SITEMAP_SKIP.has(x.path)).map((x) => x.path));
+  const store = getLastmod();
+  const out = Object.fromEntries(Object.keys(store).filter((k) => live.has(k)).sort().map((k) => [k, store[k]]));
+  fs.writeFileSync(LASTMOD_FILE, JSON.stringify(out, null, 0).replace(/\},"/g, '},\n"') + '\n');
+}
+
 console.log(`생성 완료 — ${written.length}개 파일`);
-console.log(`  플레이스 ${spaces.length} · 카테고리 ${categories.length} · 지역 ${areas.length} · 가이드 ${guides.length} · 매거진 ${articles.length}`);
+console.log(`  플레이스 ${spaces.length} · 카테고리 ${categories.length} · 지역 ${areas.length} · 동네×종류 ${areaCats.length} · 상황별 ${pickList.length} · 가이드 ${guides.length} · 매거진 ${articles.length}`);
