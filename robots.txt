@@ -3,6 +3,9 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /cdn-cgi/
+Disallow: /submit?
+Disallow: /board?
+Disallow: /spaces?
 
 Sitemap: https://honplace.com/sitemap.xml
 Sitemap: https://honplace.com/rss.xml

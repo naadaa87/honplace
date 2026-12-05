@@ -102,12 +102,7 @@ const siteLd = {
   alternateName: '혼자 가기 좋은 플레이스',
   description: '혼밥, 혼술, 혼영, 혼자 쉬기 좋은 곳을 혼자 지수와 대화 온도로 고르는 사이트',
   inLanguage: 'ko-KR',
-  publisher: { '@id': SITE + '/#org' },
-  potentialAction: {
-    '@type': 'SearchAction',
-    target: { '@type': 'EntryPoint', urlTemplate: SITE + '/spaces?q={search_term_string}' },
-    'query-input': 'required name=search_term_string'
-  }
+  publisher: { '@id': SITE + '/#org' }
 };
 
 /**
@@ -227,7 +222,7 @@ ${o.body}
     <p>혼플은 <b>주식회사 블랭크</b>가 운영합니다.</p>
     <p>대표 ${BIZ.ceo} &nbsp;·&nbsp; 사업자등록번호 ${BIZ.bizNo} &nbsp;·&nbsp; 법인등록번호 ${BIZ.corpNo}<br>
     ${BIZ.addr}<br>
-    개인정보보호책임자 ${BIZ.privacyOfficer} &nbsp;·&nbsp; 문의 <a href="mailto:${BIZ.email}">${BIZ.email}</a></p>
+    개인정보보호책임자 ${BIZ.privacyOfficer} &nbsp;·&nbsp; 문의 <!--email_off--><a href="mailto:${BIZ.email}">${BIZ.email}</a><!--/email_off--></p>
     <p>플레이스 정보는 공개 자료와 방문자·호스트 제보를 바탕으로 하며, 운영 시간과 규칙은 방문 전 확인이 필요합니다.<br>© ${new Date().getFullYear()} ${BRAND}. All rights reserved.</p>
   </div>
 </div></footer>

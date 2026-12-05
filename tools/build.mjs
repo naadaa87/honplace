@@ -721,7 +721,7 @@ for (const s of spaces) {
         <a class="btn ghost" href="${google}" target="_blank" rel="noopener nofollow">구글지도</a>
       </div>
       <p class="sp-checked">${s.kind === 'type' ? '유형 항목이라 가게마다 다릅니다.' : s.checked ? `${ymText(s.checked)}에 확인한 정보입니다. 운영 시간과 가격은 바뀔 수 있으니 가기 전에 지도에서 한 번 확인하세요.` : '운영 시간과 규칙은 바뀔 수 있습니다. 가기 전에 지도에서 한 번 확인하세요.'}</p>
-      <a class="sp-fix" href="/submit?fix=${encodeURIComponent(s.id)}">정보가 다르다면 알려 주세요</a>
+      <a class="sp-fix" href="/submit?fix=${encodeURIComponent(s.id)}" rel="nofollow">정보가 다르다면 알려 주세요</a>
     </div>
   </aside>
   <div class="sp-main">
@@ -1451,7 +1451,7 @@ write('host/center.html', shell({
     </form>
     <div class="host-not">
       <h2 class="sec">키를 잃어버리셨나요</h2>
-      <p>등록할 때 적은 이메일로 <a href="mailto:${BIZ.email}?subject=${encodeURIComponent('[혼플] 호스트 키 재발급 요청')}">${BIZ.email}</a>에 공간 이름과 함께 보내 주세요. 확인 후 새 키를 보내 드리고, 이전 키는 쓸 수 없게 됩니다.</p>
+      <p>등록할 때 적은 이메일로 <!--email_off--><a href="mailto:${BIZ.email}?subject=${encodeURIComponent('[혼플] 호스트 키 재발급 요청')}">${BIZ.email}</a><!--/email_off-->에 공간 이름과 함께 보내 주세요. 확인 후 새 키를 보내 드리고, 이전 키는 쓸 수 없게 됩니다.</p>
     </div>
   </div>
 
@@ -1620,7 +1620,7 @@ write('terms.html', shell({
   <h2>6. 서비스의 변경과 중단</h2>
   <p>운영자는 서비스의 내용을 변경하거나 운영을 중단할 수 있으며, 중요한 변경은 서비스 내에 공지합니다.</p>
   <h2>7. 운영자</h2>
-  <p>${BIZ.company} &nbsp;·&nbsp; 대표 ${BIZ.ceo} &nbsp;·&nbsp; 사업자등록번호 ${BIZ.bizNo}<br>${BIZ.addr}<br>문의 <a href="mailto:${BIZ.email}">${BIZ.email}</a></p>
+  <p>${BIZ.company} &nbsp;·&nbsp; 대표 ${BIZ.ceo} &nbsp;·&nbsp; 사업자등록번호 ${BIZ.bizNo}<br>${BIZ.addr}<br>문의 <!--email_off--><a href="mailto:${BIZ.email}">${BIZ.email}</a><!--/email_off--></p>
 
   <h2>8. 준거법</h2>
   <p>이 약관은 대한민국 법률에 따릅니다. 서비스 이용과 관련한 분쟁은 운영자의 주소지를 관할하는 법원을 전속 관할로 합니다.</p>
@@ -1695,7 +1695,7 @@ write('privacy.html', shell({
   <h2>9. 개인정보보호책임자</h2>
   <p>성명 ${BIZ.privacyOfficer}<br>
   소속 ${BIZ.company}<br>
-  이메일 <a href="mailto:${BIZ.email}">${BIZ.email}</a>${BIZ.phone ? `<br>전화 ${BIZ.phone}` : ''}</p>
+  이메일 <!--email_off--><a href="mailto:${BIZ.email}">${BIZ.email}</a><!--/email_off-->${BIZ.phone ? `<br>전화 ${BIZ.phone}` : ''}</p>
   <p>개인정보 침해에 대한 신고나 상담이 필요하시면 개인정보침해신고센터(privacy.kisa.or.kr, 118), 개인정보분쟁조정위원회(kopico.go.kr, 1833-6972), 대검찰청 사이버수사과(1301), 경찰청 사이버수사국(182)으로 문의하실 수 있습니다.</p>
 
   <h2>10. 방침의 변경</h2>
@@ -1859,6 +1859,9 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /cdn-cgi/
+Disallow: /submit?
+Disallow: /board?
+Disallow: /spaces?
 
 Sitemap: ${SITE}/sitemap.xml
 Sitemap: ${SITE}/rss.xml
