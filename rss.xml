@@ -6,7 +6,31 @@
   <atom:link href="https://honplace.com/rss.xml" rel="self" type="application/rss+xml"/>
   <description>혼밥, 혼술, 혼영, 혼자 쉬기 좋은 곳과 혼자 보내는 시간에 대해 쓴 글</description>
   <language>ko</language>
-  <lastBuildDate>Fri, 27 Nov 2026 00:00:00 GMT</lastBuildDate>
+  <lastBuildDate>Mon, 07 Dec 2026 00:00:00 GMT</lastBuildDate>
+  <item>
+    <title>혼자 독립영화 보러 가기 — 작은 극장에서 처음 한 편</title>
+    <link>https://honplace.com/magazine/solo-indie-cinema</link>
+    <guid isPermaLink="true">https://honplace.com/magazine/solo-indie-cinema</guid>
+    <pubDate>Mon, 07 Dec 2026 00:00:00 GMT</pubDate>
+    <category>매거진</category>
+    <description>멀티플렉스에서 혼영이 아직 어색하다면 작은 독립·예술영화관이 더 쉽습니다. 관객 대부분이 혼자 오기 때문입니다.</description>
+  </item>
+  <item>
+    <title>어른 혼자 과학관 가기 — 반나절이 금방 가는 세 곳</title>
+    <link>https://honplace.com/magazine/solo-science-museum</link>
+    <guid isPermaLink="true">https://honplace.com/magazine/solo-science-museum</guid>
+    <pubDate>Mon, 07 Dec 2026 00:00:00 GMT</pubDate>
+    <category>매거진</category>
+    <description>과학관은 아이들 데리고 가는 곳이라고 생각하기 쉽습니다. 그런데 평일 오후에 혼자 가 보면, 설명판을 하나하나 읽으며 천천히 도는 어른이 생각보다 많습니다.</description>
+  </item>
+  <item>
+    <title>혼밥이 제일 쉬운 곳은 오래된 국밥집입니다 — 곰탕·설렁탕·해장국·평양냉면</title>
+    <link>https://honplace.com/magazine/old-honbap-noodle-soup</link>
+    <guid isPermaLink="true">https://honplace.com/magazine/old-honbap-noodle-soup</guid>
+    <pubDate>Mon, 07 Dec 2026 00:00:00 GMT</pubDate>
+    <category>매거진</category>
+    <description>혼자 밥 먹는 게 아직 어색하다면 새로 생긴 가게보다 수십 년 된 노포가 훨씬 쉽습니다. 메뉴가 하나뿐이고, 손님 절반이 혼자이기 때문입니다.</description>
+  </item>
   <item>
     <title>혼술바에 처음 가는 사람에게</title>
     <link>https://honplace.com/guide/honsulbar-first</link>

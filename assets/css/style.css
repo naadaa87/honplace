@@ -931,7 +931,9 @@ h2.sec small { font-family: var(--sans); font-size: 13px; font-weight: 400; colo
 
 /* ── 상세: 근처·비슷한 곳 ── */
 .sp-more { padding: 6px 0 44px; border-top: 1px solid var(--line); }
-.sp-more-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 34px 0 16px; }
+.sp-more-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin: 34px 0 16px; }
+.sp-more-h h2 { flex: 1 1 100%; }
+@media (min-width: 720px) { .sp-more-h h2 { flex: 1 1 auto; } }
 .sp-more-h h2 { font-family: var(--serif); font-size: 21px; font-weight: 700; margin: 0; }
 .sp-more-h a { flex: none; font-size: 13.5px; font-weight: 600; color: var(--honey); }
 
@@ -1192,3 +1194,4 @@ h2.sec small { font-family: var(--sans); font-size: 13px; font-weight: 400; colo
 .me-set .agree { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
 .me-set .agree input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: var(--honey); }
 .me-set .submit { margin-top: 14px; }
+.tip-form[hidden], .tip-form [hidden], .sp-tips [hidden] { display: none !important; }
