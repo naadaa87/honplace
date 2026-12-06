@@ -10,7 +10,7 @@
       const on = H.api.reacted(p.id, type);
       return `<button class="react${on ? ' on' : ''}" data-act="react" data-type="${type}" data-id="${H.esc(p.id)}" aria-pressed="${on}">${label} <em>${p[type] || 0}</em></button>`;
     };
-    const sign = `<div class="sign"><b>— ${H.esc(p.nickname)}</b><span>${H.fmtTime(p.created_at)}</span><span class="cat">${H.CAT_LABEL[p.category] || ''}</span>${p.space_id ? `<a class="space-link" href="/place/${encodeURIComponent(p.space_id)}">${H.icon('i-pin')}${H.esc(p.space_name || p.space_id)}</a>` : ''}</div>`;
+    const sign = `<div class="sign"><b>— ${H.esc(p.nickname)}</b>${H.lvBadge(p.lv)}<span>${H.fmtTime(p.created_at)}</span><span class="cat">${H.CAT_LABEL[p.category] || ''}</span>${p.space_id ? `<a class="space-link" href="/place/${encodeURIComponent(p.space_id)}">${H.icon('i-pin')}${H.esc(p.space_name || p.space_id)}</a>` : ''}</div>`;
     if (compact) {
       return `<article class="post compact" data-id="${H.esc(p.id)}">
         <p class="body">${H.esc(p.body)}</p>
@@ -39,7 +39,7 @@
 
   F.replyHtml = (c) => c.is_host
     ? `<div class="reply host"><p>${H.esc(c.body)}</p><div class="sign"><b>— ${H.esc(c.nickname)}</b> <span class="host-tag">${H.icon('i-check')}인증 호스트</span> ${H.fmtTime(c.created_at)}</div></div>`
-    : `<div class="reply"><p>${H.esc(c.body)}</p><div class="sign"><b>— ${H.esc(c.nickname)}</b> ${H.fmtTime(c.created_at)}</div></div>`;
+    : `<div class="reply"><p>${H.esc(c.body)}</p><div class="sign"><b>— ${H.esc(c.nickname)}</b>${H.lvBadge(c.lv)} ${H.fmtTime(c.created_at)}</div></div>`;
 
   F.render = (el, posts, opts = {}) => {
     if (!posts.length) {

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS posts (
   reports     INTEGER NOT NULL DEFAULT 0,
   hidden      INTEGER NOT NULL DEFAULT 0,
   ip_hash     TEXT,
+  member_id   TEXT,                     -- 회원이 쓴 글이면 회원 id (게시판에는 자리 등급만 보임)
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts (hidden, created_at DESC);
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS comments (
   reports     INTEGER NOT NULL DEFAULT 0,
   hidden      INTEGER NOT NULL DEFAULT 0,
   ip_hash     TEXT,
+  member_id   TEXT,
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_comments_post ON comments (post_id, hidden, created_at);
@@ -45,6 +47,7 @@ CREATE TABLE IF NOT EXISTS submissions (
   note        TEXT NOT NULL,
   time        TEXT,
   status      TEXT NOT NULL DEFAULT 'new',   -- new | done | skip
+  member_id   TEXT,                     -- 회원이 보낸 제보면 회원 id
   created_at  TEXT NOT NULL
 );
 
@@ -235,3 +238,78 @@ CREATE TABLE IF NOT EXISTS sns_posts (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_sns_space ON sns_posts (space_id, hidden, sort);
+
+-- ── 회원·자리 등급·도장·한 줄 팁 (migrations/006 과 같은 내용) ──
+-- 회원. 이메일·전화번호는 받지 않습니다. 닉네임과 비밀번호(복원 불가능한 해시)만 저장합니다.
+CREATE TABLE IF NOT EXISTS members (
+  id          TEXT PRIMARY KEY,
+  nick        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  pw          TEXT NOT NULL,                 -- pbkdf2$반복수$솔트$해시
+  recovery    TEXT NOT NULL,                 -- 복구 코드의 해시
+  points      INTEGER NOT NULL DEFAULT 0,
+  level       INTEGER NOT NULL DEFAULT 1,
+  stamps      INTEGER NOT NULL DEFAULT 0,
+  streak      INTEGER NOT NULL DEFAULT 0,
+  last_day    TEXT,                          -- 마지막으로 들른 날 (한국 시간)
+  show_badge  INTEGER NOT NULL DEFAULT 1,    -- 게시판에 자리 표시
+  show_rank   INTEGER NOT NULL DEFAULT 0,    -- 이달의 단골·명예석 명단에 닉네임 공개
+  status      TEXT NOT NULL DEFAULT 'ok',    -- ok | blocked
+  created_at  TEXT NOT NULL,
+  last_login  TEXT
+);
+
+-- 로그인 세션 (쿠키 값의 해시만 저장)
+CREATE TABLE IF NOT EXISTS msess (
+  token       TEXT PRIMARY KEY,
+  member_id   TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  expires_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_msess_member ON msess (member_id);
+
+-- 포인트 기록. (회원, 종류, 대상)이 같으면 한 번만 쌓입니다.
+CREATE TABLE IF NOT EXISTS mpoints (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id   TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  ref         TEXT NOT NULL,
+  pts         INTEGER NOT NULL,
+  day         TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  UNIQUE (member_id, kind, ref)
+);
+CREATE INDEX IF NOT EXISTS idx_mpoints_day ON mpoints (member_id, kind, day);
+CREATE INDEX IF NOT EXISTS idx_mpoints_month ON mpoints (day);
+
+-- 다녀왔어요 도장
+CREATE TABLE IF NOT EXISTS mstamps (
+  member_id   TEXT NOT NULL,
+  space_id    TEXT NOT NULL,
+  cat         TEXT,
+  region      TEXT,                          -- '서울 마포구' 처럼 시·구
+  city        TEXT,                          -- '서울'
+  night       INTEGER NOT NULL DEFAULT 0,
+  talk        INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (member_id, space_id)
+);
+
+-- 플레이스 한 줄 팁 (바 좌석 이상, 도장 찍은 곳에만)
+CREATE TABLE IF NOT EXISTS mtips (
+  id          TEXT PRIMARY KEY,
+  member_id   TEXT NOT NULL,
+  space_id    TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  hidden      INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL,
+  UNIQUE (member_id, space_id)
+);
+CREATE INDEX IF NOT EXISTS idx_mtips_space ON mtips (space_id, hidden);
+
+-- 로그인 실패 기록 (비밀번호 대입 막기)
+CREATE TABLE IF NOT EXISTS mfail (
+  ip_hash     TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mfail ON mfail (ip_hash, created_at);
+

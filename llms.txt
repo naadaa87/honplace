@@ -79,7 +79,7 @@
 - [잠이 안 오는 밤에 갈 수 있는 곳](https://honplace.com/guide/sauna-night): 잠이 안 오는 밤에는 24시간 찜질방, 한강공원, 24시간 국밥집·카페, 심야 영화처럼 술 없이 갈 곳이 있습니다.
 - [관계가 부담스러운 사람이 모임을 고르는 법](https://honplace.com/guide/social-light): 관계가 부담스럽다면 주제가 있고, 신상을 묻지 않고, 끝이 정해져 있고, 당일 참여가 되는 모임을 고르세요.
 - [외로운 건 이상한 게 아닙니다](https://honplace.com/guide/about-loneliness): 2025년 국가데이터처 사회조사에서 1인 가구의 48.9%가 평소 외로움을 느낀다고 답했습니다.
-- [왜 이름을 묻지 않는가](https://honplace.com/guide/why-anonymous): 혼플 게시판은 가입과 프로필 없이, 글마다 그날의 이름 하나로 씁니다.
+- [왜 이름을 묻지 않는가](https://honplace.com/guide/why-anonymous): 혼플 게시판은 가입 없이, 글마다 그날의 이름 하나로 씁니다. 회원이 써도 닉네임은 보이지 않고, 원하면 자리 등급만 붙습니다.
 - [오늘 할 수 있는 가장 작은 것](https://honplace.com/guide/one-small-step): 혼자 나가는 연습은 편의점에서 안 사던 것 사기, 15분 걷기처럼 아주 작은 것부터 하면 됩니다.
 
 ## 매거진

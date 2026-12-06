@@ -64,7 +64,7 @@
   prev.onclick = () => show(cur - 1);
   next.onclick = () => show(cur + 1);
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!data) { H.toast('잠시 후 다시 눌러 주세요'); return; }
     const score = {};
@@ -81,6 +81,9 @@
     const t = data.types[best];
     try { localStorage.setItem('hp_test_result', t.id); } catch { /* */ }
     H.track('test_result', t.id);
+    if (H.member.has()) {
+      try { await fetch('/api/member/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'test' }) }); } catch { /* */ }
+    }
     bar.style.width = '100%';
     location.href = `/test/result/${t.id}`;
   });

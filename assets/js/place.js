@@ -40,7 +40,7 @@
       if (H.api.demo) return;
       try {
         const r = await fetch('/api/like', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ space_id: id, vid: H.vid(), on }) });
-        if (r.ok) { const j = await r.json(); likeN = j.n; paintLike(j.liked); }
+        if (r.ok) { const j = await r.json(); likeN = j.n; paintLike(j.liked); if (j.gained) H.member.celebrate(j.gained, j.levelUp); }
       } catch { /* 이 기기의 저장은 그대로 */ }
     });
   }
@@ -65,6 +65,76 @@
         paintLike(j.liked || local);
       }).catch(() => {});
   }
+
+  /* ── 다녀왔어요 도장 · 한 줄 팁 ── */
+  const stampBtn = H.qs('[data-stamp]');
+  const paintStamp = (on) => {
+    if (!stampBtn) return;
+    stampBtn.setAttribute('aria-pressed', String(on));
+    stampBtn.classList.toggle('on', on);
+    H.qs('[data-stamp-label]', stampBtn).textContent = on ? '도장 찍음' : '다녀왔어요';
+  };
+  const tipBox = H.qs('[data-tips]');
+  const tipForm = H.qs('[data-tip-form]');
+  const showTipForm = (can, mine) => {
+    if (!tipForm) return;
+    tipForm.hidden = !can;
+    if (mine) { tipForm.body.value = mine.body; H.qs('[data-tip-del]', tipForm).hidden = false; }
+  };
+  if (stampBtn) {
+    if (H.member.has()) {
+      fetch('/api/member/stamp?space=' + encodeURIComponent(id), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (j?.member) { paintStamp(j.stamped); showTipForm(j.canTip, j.tip); } })
+        .catch(() => {});
+    }
+    stampBtn.addEventListener('click', async () => {
+      const on = stampBtn.getAttribute('aria-pressed') !== 'true';
+      if (!H.member.has()) return H.member.ask('로그인하면 다녀온 곳에 도장을 찍을 수 있어요');
+      if (!on && !confirm('도장을 지울까요? 이미 받은 포인트는 그대로 남습니다.')) return;
+      paintStamp(on);
+      try {
+        const r = await fetch('/api/member/stamp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ space_id: id, on }) });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 401) { H.member.flag(false); paintStamp(false); return H.member.ask(); }
+        if (!r.ok) { paintStamp(!on); return H.toast(j.error || '도장을 찍지 못했어요'); }
+        H.track(on ? 'stamp' : 'unstamp');
+        if (j.gained?.length || j.levelUp) H.member.celebrate(j.gained, j.levelUp);
+        else if (on) H.toast(`도장을 찍었어요. 지금까지 ${j.stamps}곳`);
+        showTipForm(j.canTip, null);
+      } catch { paintStamp(!on); H.toast('연결이 잠시 끊겼어요'); }
+    });
+  }
+  if (tipBox) {
+    const list = H.qs('[data-tip-list]', tipBox);
+    const empty = H.qs('[data-tip-empty]', tipBox);
+    const load = () => fetch('/api/space/' + encodeURIComponent(id) + '/tips', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { tips: [] }))
+      .then((j) => {
+        const tips = j.tips || [];
+        list.innerHTML = tips.map((t) => `<li${t.level >= 5 ? ' class="reg"' : ''}><p>${H.esc(t.body)}</p><span>${H.lvBadge(t.level)}${H.fmtTime(t.created_at)}${t.mine ? ' · 내 팁' : ''}</span></li>`).join('');
+        empty.hidden = tips.length > 0;
+      }).catch(() => {});
+    load();
+    tipForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = tipForm.body.value.trim();
+      if (body.length < 5) return H.toast('다섯 글자 이상 적어 주세요');
+      const r = await fetch('/api/space/' + encodeURIComponent(id) + '/tips', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return H.toast(j.error || '남기지 못했어요');
+      H.member.celebrate(j.gained, j.levelUp);
+      if (!j.gained?.length) H.toast(j.updated ? '팁을 고쳤어요' : '팁을 남겼어요');
+      H.qs('[data-tip-del]', tipForm).hidden = false;
+      load();
+    });
+    H.qs('[data-tip-del]', tipForm || document)?.addEventListener('click', async () => {
+      if (!confirm('내 한 줄 팁을 지울까요?')) return;
+      await fetch('/api/space/' + encodeURIComponent(id) + '/tips', { method: 'DELETE' });
+      tipForm.body.value = ''; H.qs('[data-tip-del]', tipForm).hidden = true; load();
+    });
+  }
+
 
   /* 호스트센터에서 저장한 안내가 있으면 정적 본문의 호스트 박스를 바꿉니다.
      (빌드 때 넣은 spaces.json의 host 는 검색엔진용 고정본, D1 쪽이 최신) */

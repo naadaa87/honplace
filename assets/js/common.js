@@ -140,7 +140,7 @@
     },
     async createPost(data) {
       const live = await this.ready();
-      if (live) return (await this._json('/api/posts', { method: 'POST', body: JSON.stringify(data) })).post;
+      if (live) { const j = await this._json('/api/posts', { method: 'POST', body: JSON.stringify(data) }); H.member.celebrate(j.gained, j.levelUp); return j.post; }
       const p = Object.assign({ id: H.uid(), metoo: 0, thanks: 0, going: 0, comments: 0, replies: [], created_at: new Date().toISOString() }, data);
       const local = lsGet(LS_POSTS, []); local.unshift(p); lsSet(LS_POSTS, local); return p;
     },
@@ -158,7 +158,7 @@
     reacted(id, type) { return !!lsGet(LS_REACTS, {})[id + ':' + type]; },
     async comment(id, data) {
       const live = await this.ready();
-      if (live) return (await this._json('/api/posts/' + encodeURIComponent(id) + '/comments', { method: 'POST', body: JSON.stringify(data) })).comment;
+      if (live) { const j = await this._json('/api/posts/' + encodeURIComponent(id) + '/comments', { method: 'POST', body: JSON.stringify(data) }); H.member.celebrate(j.gained, j.levelUp); return j.comment; }
       const c = Object.assign({ id: H.uid('c'), created_at: new Date().toISOString() }, data);
       const local = lsGet(LS_POSTS, []); const p = local.find((x) => x.id === id);
       if (p) { p.replies = p.replies || []; p.replies.push(c); p.comments = p.replies.length; lsSet(LS_POSTS, local); }
@@ -173,7 +173,7 @@
     },
     async submitSpace(data) {
       const live = await this.ready();
-      if (live) return this._json('/api/submit', { method: 'POST', body: JSON.stringify(data) });
+      if (live) { const j = await this._json('/api/submit', { method: 'POST', body: JSON.stringify(data) }); H.member.celebrate(j.gained, j.levelUp); return j; }
       const q = lsGet('hj_submissions', []); q.push(Object.assign({ created_at: new Date().toISOString() }, data)); lsSet('hj_submissions', q);
       return { ok: true, demo: true };
     }
@@ -348,6 +348,66 @@
       H.track('out', h);
     }, true);
   })();
+
+  /* ── 회원 (자리 등급) ──────────────────────
+     로그인 상태는 HttpOnly 쿠키라 스크립트가 직접 못 읽습니다.
+     그래서 로그인할 때 이 기기에 'hp_member' 표시만 남기고, 표시가 있을 때만 /api/member/me 를 부릅니다.
+     등급 이름은 /data/members.json 과 같아야 합니다. */
+  H.LV = ['', '입구', '창가석', '바 좌석', '카운터석', '단골석', '명예석'];
+  H.lvBadge = (lv) => (lv ? `<span class="lv lv${lv}" title="혼플 자리 등급">${H.icon('i-seat')}${H.LV[lv] || ''}</span>` : '');
+  let meP = null;
+  H.member = {
+    flag(on) { try { on ? localStorage.setItem('hp_member', '1') : localStorage.removeItem('hp_member'); } catch { /* */ } },
+    has() { return ls.get('hp_member') === '1'; },
+    async me(force = false) {
+      if (!this.has() && !force) return null;
+      if (meP && !force) return meP;
+      meP = (async () => {
+        try {
+          const r = await fetch('/api/member/me', { cache: 'no-store', credentials: 'same-origin' });
+          if (!r.ok) return null;
+          const j = await r.json();
+          if (!j.member) { this.flag(false); return null; }
+          this.flag(true);
+          if (j.gained?.length) setTimeout(() => H.member.celebrate(j.gained), 600);
+          return j.member;
+        } catch { return null; }
+      })();
+      return meP;
+    },
+    reset() { meP = null; },
+    /* 포인트·등업 알림 */
+    celebrate(gained = [], levelUp = null) {
+      const list = (gained || []).filter(Boolean);
+      const up = levelUp || list.find((g) => g.levelUp)?.levelUp;
+      if (list.length) H.toast(list.map((g) => `+${g.pts}P ${g.label}`).join(' · '));
+      if (up) setTimeout(() => H.member.levelUp(up), list.length ? 1400 : 0);
+      if (list.length || up) { meP = null; paintMe(); }
+    },
+    levelUp(up) {
+      const d = document.createElement('div');
+      d.className = 'lvup'; d.setAttribute('role', 'status');
+      d.innerHTML = `<div class="lvup-card">${H.icon('i-seat')}<small>자리 등급이 올랐어요</small><b>${H.esc(up.name)}</b><a href="/me">내 혼플에서 보기</a><button type="button" aria-label="닫기">${H.icon('i-x')}</button></div>`;
+      document.body.appendChild(d);
+      const close = () => d.remove();
+      d.querySelector('button').onclick = close;
+      d.addEventListener('click', (e) => { if (e.target === d) close(); });
+      setTimeout(close, 7000);
+    },
+    /* 로그인이 필요한 동작에서: 로그인 페이지로 보내기 */
+    ask(msg = '로그인하면 도장을 찍고 포인트를 모을 수 있어요') {
+      H.toast(msg);
+      setTimeout(() => { location.href = '/join?next=' + encodeURIComponent(location.pathname + location.search); }, 900);
+    }
+  };
+  async function paintMe() {
+    const a = H.qs('[data-me-link]'); if (!a) return;
+    const m = await H.member.me();
+    const t = H.qs('[data-me-text]', a);
+    if (m) { a.href = '/me'; a.classList.add('in'); a.title = `${m.nick} · ${m.points}P`; t.textContent = m.levelName; }
+    else { a.href = '/join'; a.classList.remove('in'); t.textContent = '로그인'; }
+  }
+  document.addEventListener('DOMContentLoaded', () => { paintMe(); });
 
   /* ── 공통 UI ───────────────────────────── */
   H.CAT_LABEL = { today: '오늘 한마디', story: '그냥 이야기', review: '다녀왔어요', ask: '어디 갈까요' };

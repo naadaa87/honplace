@@ -202,7 +202,10 @@ ${o.head || ''}
   <nav class="nav" aria-label="주요 메뉴">
 ${nav.map(([h, t]) => `    <a href="${h}">${t}</a>`).join('\n')}
   </nav>
-  <a class="btn lamp sm write-link" href="/board" data-track="cta" data-track-label="header-write">한마디 남기기</a>
+  <div class="top-r">
+    <a class="me-link" href="/join" data-me-link>${ICON('i-seat')}<span data-me-text>로그인</span></a>
+    <a class="btn lamp sm write-link" href="/board" data-track="cta" data-track-label="header-write">한마디 남기기</a>
+  </div>
 </div></header>
 ${o.crumbs?.length ? `<nav class="crumbs" aria-label="현재 위치"><div class="wrap"><a href="/">홈</a>${o.crumbs.map((c, i) => i === o.crumbs.length - 1 ? `<span aria-current="page">${esc(c.name)}</span>` : `<a href="${c.path}">${esc(c.name)}</a>`).join('')}</div></nav>` : ''}
 <main id="main">
@@ -216,7 +219,7 @@ ${o.body}
   ${FOOT.length ? `<nav class="links popular" aria-label="많이 찾는 모음"><b>많이 찾는 모음</b>${FOOT.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join('')}</nav>` : ''}
   <nav class="links" aria-label="푸터 메뉴">
     <a href="/spaces">플레이스 찾기</a><a href="/guide">혼자 하는 법</a><a href="/magazine">매거진</a><a href="/board">이름 없는 이야기</a><a href="/about">소개</a>
-    <a href="/pick">상황별로 고르기</a><a href="/words">혼자 사전</a><a href="/test">혼자력 테스트</a><a href="/submit">플레이스 알려 주기</a><a href="/host">호스트 등록</a><a href="/about#rules">게시판 규칙</a><a href="/terms">이용약관</a><a href="/privacy">개인정보처리방침</a>
+    <a href="/pick">상황별로 고르기</a><a href="/words">혼자 사전</a><a href="/test">혼자력 테스트</a><a href="/members">회원 등급</a><a href="/submit">플레이스 알려 주기</a><a href="/host">호스트 등록</a><a href="/about#rules">게시판 규칙</a><a href="/terms">이용약관</a><a href="/privacy">개인정보처리방침</a>
   </nav>
   <div class="legal">
     <p>혼플은 <b>주식회사 블랭크</b>가 운영합니다.</p>

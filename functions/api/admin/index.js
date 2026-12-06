@@ -20,6 +20,10 @@
    POST /api/admin?key=KEY  {"action":"submission","id":"s-...","status":"done"|"skip"|"new"}
    POST /api/admin?key=KEY  {"action":"comment-delete","id":"c-..."}
    POST /api/admin?key=KEY  {"action":"host","id":"h-...","status":"reviewing|verified|rejected|new","memo":"..."}
+   GET  /api/admin?key=KEY&what=members&q=닉네임           회원 목록 (등급·포인트·도장)
+   GET  /api/admin?key=KEY&what=tips                    최근 한 줄 팁
+   POST action: member-status {id, status:'ok'|'blocked'} | tip-hide {id, hidden}
+   제보를 'done'(반영)으로 바꾸면, 회원이 보낸 제보는 그 회원에게 ‘제보 반영’ 포인트가 갑니다.
 */
 import { json, bad } from '../_util.js';
 import { newHostKey } from '../host/_auth.js';
@@ -27,6 +31,7 @@ import { kpi } from './_kpi.js';
 import { COLS as PHOTO_COLS, SPACE_ID, toPublic as photoPublic, parsePhoto, insertPhoto, makeCover } from '../_photos.js';
 import { gkey, caps, spend, usage, search, sameName, PLACE_ID, mapsLink } from '../_google.js';
 import { SNS_COLS, toPublic as snsPublic, parseInsta, insertSns } from '../_sns.js';
+import { awardTo, rules } from '../_member.js';
 
 const G_STATUS = new Set(['ok', 'auto', 'check', 'none', 'off']);
 const gUpsert = (env, spaceId, placeId, status) => env.DB.prepare(
@@ -182,6 +187,31 @@ export async function onRequestGet({ request, env }) {
     return json({ submissions: results });
   }
 
+  /* ── 회원 ── */
+  if (what === 'members') {
+    try {
+      const q = (p.get('q') || '').trim();
+      const R = await rules(env, request);
+      const { results } = await env.DB.prepare(
+        `SELECT id, nick, points, level, stamps, streak, status, created_at, last_login FROM members
+          ${q ? 'WHERE nick LIKE ?' : ''} ORDER BY points DESC LIMIT 200`
+      ).bind(...(q ? [`%${q}%`] : [])).all();
+      const total = (await env.DB.prepare('SELECT COUNT(*) AS n FROM members').first())?.n || 0;
+      const { results: byLevel } = await env.DB.prepare('SELECT level, COUNT(*) AS n FROM members GROUP BY level').all();
+      const week = (await env.DB.prepare('SELECT COUNT(*) AS n FROM members WHERE created_at > ?').bind(new Date(Date.now() - 7 * 86400000).toISOString()).first())?.n || 0;
+      const stamps = (await env.DB.prepare('SELECT COUNT(*) AS n FROM mstamps').first())?.n || 0;
+      return json({ ready: true, total, week, stamps, byLevel, levels: R.levels.map((l) => ({ lv: l.lv, name: l.name })), members: results });
+    } catch { return json({ ready: false, members: [] }); }
+  }
+  if (what === 'tips') {
+    try {
+      const { results } = await env.DB.prepare(
+        `SELECT t.id, t.space_id, t.body, t.hidden, t.created_at, m.nick, m.level FROM mtips t LEFT JOIN members m ON m.id = t.member_id ORDER BY t.created_at DESC LIMIT 200`
+      ).all();
+      return json({ tips: results });
+    } catch { return json({ tips: [] }); }
+  }
+
   /* ── 기본: 신고·숨김 ── */
   const { results } = await env.DB.prepare(
     `SELECT id, category, nickname, body, space_name, reports, hidden, created_at
@@ -225,6 +255,10 @@ export async function onRequestPost({ request, env }) {
     const ok = ['new', 'done', 'skip'];
     const st = ok.includes(b.status) ? b.status : 'done';
     await env.DB.prepare('UPDATE submissions SET status = ? WHERE id = ?').bind(st, b.id).run();
+    if (st === 'done') {
+      const row = await env.DB.prepare('SELECT member_id FROM submissions WHERE id = ?').bind(b.id).first().catch(() => null);
+      if (row?.member_id) await awardTo(env, request, row.member_id, 'adopt', b.id);
+    }
   } else if (b.action === 'host') {
     const ok = ['new', 'reviewing', 'verified', 'rejected'];
     if (!ok.includes(b.status)) return bad('알 수 없는 상태입니다');
@@ -313,6 +347,12 @@ export async function onRequestPost({ request, env }) {
     await env.DB.prepare('UPDATE sns_posts SET hidden = ? WHERE id = ?').bind(b.hidden ? 1 : 0, String(b.id || '')).run();
   } else if (b.action === 'sns-delete') {
     await env.DB.prepare('DELETE FROM sns_posts WHERE id = ?').bind(String(b.id || '')).run();
+  } else if (b.action === 'member-status') {
+    const st = b.status === 'blocked' ? 'blocked' : 'ok';
+    await env.DB.prepare('UPDATE members SET status = ? WHERE id = ?').bind(st, b.id).run();
+    if (st === 'blocked') await env.DB.prepare('DELETE FROM msess WHERE member_id = ?').bind(b.id).run();
+  } else if (b.action === 'tip-hide') {
+    await env.DB.prepare('UPDATE mtips SET hidden = ? WHERE id = ?').bind(b.hidden ? 1 : 0, b.id).run();
   } else if (b.action === 'comment-delete') {
     const c = await env.DB.prepare('SELECT post_id FROM comments WHERE id = ?').bind(b.id).first();
     await env.DB.batch([

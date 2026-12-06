@@ -3,6 +3,7 @@
    POST /api/like  { space_id, vid, on }  → { n, liked }
    한 브라우저(vid)당 한 번. 같은 IP 해시에서 한 시간에 60번 넘게 누르면 막습니다. */
 import { json, bad, now, ipHash } from './_util.js';
+import { memberFromRequest, award } from './_member.js';
 
 const ID = /^[a-z0-9]{6,24}$/;
 const SPACE = /^[a-z0-9-]{2,60}$/;
@@ -37,6 +38,9 @@ export async function onRequestPost({ request, env }) {
       const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM likes WHERE ip_hash = ? AND created_at > ?').bind(hash, since).first();
       if ((r?.n || 0) >= 60) return bad('잠시 후 다시 눌러 주세요', 429);
       await env.DB.prepare('INSERT OR IGNORE INTO likes (space_id, vid, ip_hash, created_at) VALUES (?,?,?,?)').bind(space, vid, hash, now()).run();
+      const member = await memberFromRequest(request, env);
+      const g = member ? await award(env, request, member, 'like', space) : null;
+      if (g) return json({ ...(await state(env, space, vid)), gained: [g], levelUp: g.levelUp || null });
     } else {
       await env.DB.prepare('DELETE FROM likes WHERE space_id = ? AND vid = ?').bind(space, vid).run();
     }

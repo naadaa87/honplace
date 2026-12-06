@@ -1,0 +1,45 @@
+{
+  "note": "혼플 회원 등급·포인트·배지 규칙. 서버(functions/api/_member.js)와 안내 페이지(/members)가 이 파일을 함께 읽습니다. 숫자를 바꾸면 다음 배포부터 바로 적용됩니다.",
+  "levels": [
+    { "lv": 1, "id": "door",    "name": "입구",     "min": 0,    "stamps": 0,  "cats": 0, "regions": 0, "line": "혼플의 문을 막 연 사람", "perk": "도장 책과 ‘가고 싶어요’ 목록이 기기를 바꿔도 남습니다" },
+    { "lv": 2, "id": "window",  "name": "창가석",   "min": 30,   "stamps": 1,  "cats": 0, "regions": 0, "line": "혼자 한 곳을 다녀와 본 사람", "perk": "이야기 게시판에서 그날의 이름 옆에 자리 표시가 붙습니다" },
+    { "lv": 3, "id": "bar",     "name": "바 좌석",  "min": 100,  "stamps": 5,  "cats": 2, "regions": 0, "line": "혼자가 조금 익숙해진 사람", "perk": "다녀온 플레이스에 ‘한 줄 팁’을 남길 수 있고, 새 장소 제보를 먼저 확인합니다" },
+    { "lv": 4, "id": "counter", "name": "카운터석", "min": 250,  "stamps": 12, "cats": 3, "regions": 2, "line": "어디든 혼자 앉을 줄 아는 사람", "perk": "‘이달의 단골’ 명단에 오를 수 있습니다 (원하는 사람만)" },
+    { "lv": 5, "id": "regular", "name": "단골석",   "min": 500,  "stamps": 25, "cats": 4, "regions": 3, "line": "혼자 가는 곳이 여럿 생긴 사람", "perk": "한 줄 팁에 ‘단골’ 표시가 붙어 먼저 보입니다" },
+    { "lv": 6, "id": "honor",   "name": "명예석",   "min": 1000, "stamps": 50, "cats": 6, "regions": 5, "line": "혼자의 즐거움을 남에게 알려 주는 사람", "perk": "게시판과 한 줄 팁에 명예석 표시가 붙고, 회원 등급 안내 페이지의 명예석 명단에 이름이 실립니다 (원하는 사람만)" }
+  ],
+  "points": [
+    { "kind": "join",    "label": "가입 환영",           "pts": 10, "cap": 0,  "how": "처음 가입하면" },
+    { "kind": "daily",   "label": "오늘의 방문",         "pts": 1,  "cap": 1,  "how": "하루 한 번, 로그인한 채로 혼플을 열면" },
+    { "kind": "streak7", "label": "7일 연속 방문",       "pts": 5,  "cap": 1,  "how": "7일 연속으로 들를 때마다" },
+    { "kind": "stamp",   "label": "다녀왔어요 도장",     "pts": 5,  "cap": 3,  "how": "다녀온 플레이스에 도장을 찍으면 (한 곳에 한 번, 하루 세 곳까지)" },
+    { "kind": "tip",     "label": "한 줄 팁",            "pts": 3,  "cap": 3,  "how": "도장 찍은 곳에 한 줄 팁을 남기면 (바 좌석부터)" },
+    { "kind": "like",    "label": "가고 싶어요",         "pts": 1,  "cap": 5,  "how": "플레이스를 ‘가고 싶어요’에 담으면 (하루 다섯 번까지)" },
+    { "kind": "post",    "label": "이야기 쓰기",         "pts": 3,  "cap": 3,  "how": "이야기 게시판에 글을 쓰면 (하루 세 번까지)" },
+    { "kind": "comment", "label": "답글 쓰기",           "pts": 1,  "cap": 10, "how": "다른 사람 글에 답글을 달면 (하루 열 번까지)" },
+    { "kind": "reacted", "label": "내 글이 받은 공감",   "pts": 1,  "cap": 10, "how": "내 글에 ‘나도’·‘고마워요’·‘가볼래요’가 붙으면 (하루 열 번까지)" },
+    { "kind": "test",    "label": "혼자력 테스트",       "pts": 5,  "cap": 0,  "how": "혼자력 테스트를 처음 끝내면" },
+    { "kind": "submit",  "label": "장소 제보",           "pts": 3,  "cap": 3,  "how": "새 장소나 고칠 정보를 알려 주면 (하루 세 번까지)" },
+    { "kind": "adopt",   "label": "제보 반영",           "pts": 20, "cap": 0,  "how": "알려 준 장소·정보가 실제로 혼플에 반영되면" }
+  ],
+  "badges": [
+    { "id": "first-stamp", "name": "첫 도장",          "how": "처음으로 도장을 찍었습니다",              "rule": { "stamps": 1 } },
+    { "id": "honbap-5",    "name": "혼밥 다섯 그릇",   "how": "혼밥 플레이스 다섯 곳에 도장",            "rule": { "cat": "honbap", "n": 5 } },
+    { "id": "honsul-5",    "name": "혼술 다섯 잔",     "how": "혼술 플레이스 다섯 곳에 도장",            "rule": { "cat": "honsul", "n": 5 } },
+    { "id": "culture-3",   "name": "혼자 관객",        "how": "영화·전시·공연 세 곳에 도장",             "rule": { "cat": "culture", "n": 3 } },
+    { "id": "cafe-5",      "name": "창가 순례자",      "how": "카페·서점 다섯 곳에 도장",                "rule": { "cat": "cafe", "n": 5 } },
+    { "id": "rest-3",      "name": "쉬는 법을 아는 사람", "how": "혼자 쉬기 좋은 곳 세 곳에 도장",       "rule": { "cat": "rest", "n": 3 } },
+    { "id": "play-3",      "name": "혼자 노는 사람",   "how": "놀기·운동·배우기 플레이스 세 곳에 도장",   "rule": { "cats": ["play", "move", "learn"], "n": 3 } },
+    { "id": "social-1",    "name": "한마디의 용기",    "how": "이야기가 중심인 곳에 처음 도장",           "rule": { "talk": 2, "n": 1 } },
+    { "id": "night-3",     "name": "밤 산책자",        "how": "밤늦게 여는 곳 세 곳에 도장",              "rule": { "night": 3 } },
+    { "id": "regions-3",   "name": "동네 여행자",      "how": "서로 다른 동네 세 곳에서 도장",            "rule": { "regions": 3 } },
+    { "id": "cities-2",    "name": "다른 도시에서도",  "how": "서울 밖 도시에서 처음 도장",               "rule": { "outside": 1 } },
+    { "id": "all-cats",    "name": "혼자 박사",        "how": "아홉 가지 분류 중 여섯 가지에 도장",       "rule": { "catCount": 6 } },
+    { "id": "streak-7",    "name": "일주일 단골",      "how": "7일 연속으로 혼플에 들렀습니다",           "rule": { "streak": 7 } },
+    { "id": "writer",      "name": "첫 이야기",        "how": "이야기 게시판에 처음 글을 썼습니다",       "rule": { "kind": "post", "n": 1 } },
+    { "id": "listener",    "name": "들어 주는 사람",   "how": "답글을 열 번 달았습니다",                  "rule": { "kind": "comment", "n": 10 } },
+    { "id": "tipper",      "name": "한 줄의 친절",     "how": "한 줄 팁을 다섯 개 남겼습니다",            "rule": { "kind": "tip", "n": 5 } },
+    { "id": "reporter",    "name": "제보자",           "how": "새 장소나 정보를 처음 알려 줬습니다",       "rule": { "kind": "submit", "n": 1 } },
+    { "id": "tester",      "name": "나를 아는 사람",   "how": "혼자력 테스트를 끝냈습니다",               "rule": { "kind": "test", "n": 1 } }
+  ]
+}

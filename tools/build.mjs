@@ -27,6 +27,7 @@ const landing = read('data/landing.json');
 const seo = read('data/seo.json');
 const { picks } = read('data/picks.json');
 const wordsData = read('data/words.json');
+const MEM = read('data/members.json');
 setSeo(seo);
 const SITEMAP_SKIP = new Set(['/404', '/space', '/admin', '/host/center']);   // 사이트맵·수정일 기록에서 빼는 주소
 const LASTMOD_FILE = path.join(ROOT, 'data/lastmod.json');
@@ -441,6 +442,16 @@ ${TEST_TYPES.map((t) => `      <a class="tt-card" href="/test/result/${t.id}"><b
   </div>
 </div></section>
 
+<section class="wrap" style="padding-top:8px;padding-bottom:8px">
+  <div class="host-cta mem-band">
+    <div>
+      <b>다녀온 곳에 도장을 찍어 보세요</b>
+      닉네임만으로 가입하면 혼자 다녀온 플레이스에 도장을 찍고, 입구에서 명예석까지 여섯 단계 자리를 하나씩 옮겨 앉습니다. 게시판은 지금처럼 이름 없이 그대로입니다.
+    </div>
+    <a class="btn lamp" href="/members" data-track="cta" data-track-label="home-members">회원 등급 보기</a>
+  </div>
+</section>
+
 <section class="ed"><div class="wrap">
   <div class="lead">
     <h2>읽을거리</h2>
@@ -700,6 +711,7 @@ for (const s of spaces) {
     <p class="sp-answer"><b>혼자 가도 될까?</b> ${esc(answer)}</p>
     <div class="sp-like">
       <button class="like-btn" type="button" data-like aria-pressed="false">${ICON('i-heart')}<span data-like-label>가고 싶어요</span><b class="num" data-like-n></b></button>
+      ${s.kind === 'place' ? `<button class="like-btn stamp-btn" type="button" data-stamp aria-pressed="false" title="다녀온 곳에 도장을 찍으면 자리 등급 포인트가 쌓입니다">${ICON('i-stamp')}<span data-stamp-label>다녀왔어요</span></button>` : ''}
       <button class="like-btn" type="button" data-share>${ICON('i-share')}<span>공유</span></button>
       <a class="small muted" href="/spaces?saved=1">저장한 곳 보기</a>
     </div>
@@ -755,6 +767,17 @@ for (const s of spaces) {
 
       ${s.notes?.length ? `<h2>알아 둘 것</h2>
       <ul>${s.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
+      ${s.kind === 'place' ? `<section class="sp-tips" data-tips>
+        <h2>다녀온 사람의 한 줄</h2>
+        <ul class="tip-list" data-tip-list></ul>
+        <p class="muted small" data-tip-empty>아직 남은 한 줄이 없습니다. 다녀왔다면 <b>다녀왔어요</b> 도장을 찍고, <a href="/members">바 좌석 등급</a>부터 한 줄 팁을 남길 수 있어요.</p>
+        <form class="tip-form" data-tip-form hidden>
+          <label class="sr" for="tip-body">한 줄 팁</label>
+          <input id="tip-body" name="body" maxlength="120" placeholder="예: 카운터 끝자리가 제일 조용해요. 평일 7시 전엔 바로 앉을 수 있었어요" autocomplete="off">
+          <button class="btn sm" type="submit">남기기</button>
+          <button class="btn ghost sm" type="button" data-tip-del hidden>지우기</button>
+        </form>
+      </section>` : ''}
       ${s.kind === 'place' ? `<section class="sp-sns" data-sns hidden>
         <h2>업체 인스타그램</h2>
         <p class="muted small">이 공간이 인스타그램에 직접 올린 게시물을 그대로 불러와 보여 줍니다. 게시물의 권리는 올린 곳에 있습니다.</p>
@@ -1615,6 +1638,16 @@ write('terms.html', shell({
     <li>호스트는 언제든 등록 해지를 요청할 수 있으며, 해지 시 호스트 안내와 수집된 연락처를 삭제합니다.</li>
   </ul>
 
+  <h2>4-1. 회원과 자리 등급</h2>
+  <ul>
+    <li>회원 가입은 선택입니다. 가입하지 않아도 플레이스 보기, 게시판 쓰기, 가고 싶어요 등 기본 기능을 모두 쓸 수 있습니다. 만 14세 미만은 가입할 수 없습니다.</li>
+    <li>회원은 다녀온 플레이스에 스스로 도장을 찍고, 활동에 따라 포인트와 자리 등급을 받습니다. 포인트는 현금이나 상품으로 바꿀 수 없고 다른 회원에게 넘길 수 없습니다.</li>
+    <li>포인트·등급 기준은 <a href="/members">회원 등급 안내</a>에 공개하며, 운영자는 서비스 운영을 위해 기준을 바꿀 수 있습니다. 중요한 변경은 서비스 안에 알립니다.</li>
+    <li>여러 계정을 만들거나 같은 글을 반복해서 포인트를 부풀리는 등 비정상적인 방법으로 등급을 올리면, 운영자는 해당 포인트를 지우거나 계정 이용을 멈출 수 있습니다.</li>
+    <li>한 줄 팁에는 게시물 규칙이 똑같이 적용되며, 운영자는 규칙에 맞지 않는 팁을 숨길 수 있습니다.</li>
+    <li>회원은 언제든 내 혼플에서 탈퇴할 수 있습니다. 비밀번호와 복구 코드를 모두 잃어버리면 계정을 되찾을 수 없습니다.</li>
+  </ul>
+
   <h2>5. 이용자의 책임</h2>
   <p>이용자는 게시물에 대한 법적 책임을 스스로 집니다. 서비스는 이용자 간 분쟁에 개입하지 않습니다.</p>
   <h2>6. 서비스의 변경과 중단</h2>
@@ -1639,6 +1672,18 @@ write('privacy.html', shell({
 
   <h2>1. 일반 이용자에게는 개인정보를 요구하지 않습니다</h2>
   <p>플레이스를 찾아보고, 글을 읽고, 익명 게시판에 글을 남기는 데는 회원 가입이 필요하지 않습니다. 이름·이메일·전화번호·프로필을 요구하지 않습니다. 게시물에 붙는 이름은 이용자의 기기에서 무작위로 만들어지는 임시 이름이며 특정 개인과 연결되지 않습니다.</p>
+
+  <h2>1-1. 회원 가입을 선택한 경우</h2>
+  <p>도장·포인트·자리 등급 기능을 쓰려고 <a href="/members">회원 가입</a>을 하는 경우에 한해 아래 정보를 처리합니다. 가입은 선택이며 실명·이메일·전화번호는 받지 않습니다.</p>
+  <table class="pv-table">
+    <thead><tr><th>구분</th><th>항목</th><th>목적</th><th>보유 기간</th></tr></thead>
+    <tbody>
+      <tr><td>필수</td><td>닉네임, 비밀번호(복원할 수 없는 방식으로 암호화), 복구 코드의 해시</td><td>회원 식별, 로그인, 비밀번호 재설정</td><td>탈퇴 시까지</td></tr>
+      <tr><td>자동</td><td>도장 찍은 플레이스, 포인트 기록, 한 줄 팁, 설정, 로그인 세션 정보</td><td>등급·배지 계산, 내 혼플 화면 제공</td><td>탈퇴 시까지 (세션은 최대 90일)</td></tr>
+      <tr><td>자동</td><td>접속 IP의 해시값</td><td>비밀번호 대입·반복 가입 방지</td><td>최대 6개월</td></tr>
+    </tbody>
+  </table>
+  <p>회원이 쓴 게시판 글과 답글에는 닉네임이 표시되지 않으며, 회원이 원할 때만 자리 등급이 함께 표시됩니다. 닉네임은 회원이 공개를 켠 경우에 한해 ‘이달의 단골’·‘명예석’ 명단에 실립니다. 탈퇴하면 계정·도장·포인트·한 줄 팁은 바로 삭제되고, 게시판 글과 답글은 회원 연결을 끊은 익명 게시물로 남습니다. 만 14세 미만은 가입할 수 없습니다.</p>
 
   <h2>2. 호스트 등록 신청 시 수집하는 개인정보</h2>
   <p>공간 운영자가 <a href="/host">호스트 등록</a>을 신청하는 경우에 한해 아래 정보를 수집합니다. 신청은 선택이며, 신청하지 않으면 수집하지 않습니다.</p>
@@ -1714,6 +1759,151 @@ write('404.html', shell({
 </div>
 `
 }));
+
+/* ── 회원 · 자리 등급 ─────────────────────
+   규칙은 data/members.json. 서버 포인트 계산과 이 안내 페이지가 같은 파일을 읽습니다. */
+{
+  const CATN = Object.fromEntries(categories.map((c) => [c.id, c.label]));
+  const cond = (L) => {
+    const a = [];
+    if (L.min) a.push(`${L.min.toLocaleString()}P`);
+    if (L.stamps) a.push(`도장 ${L.stamps}곳`);
+    if (L.cats) a.push(`분류 ${L.cats}가지`);
+    if (L.regions) a.push(`동네 ${L.regions}곳`);
+    return a.length ? a.join(' · ') : '가입하면 바로';
+  };
+  const seatsRow = (lv) => `<span class="seatrow" aria-hidden="true">${MEM.levels.map((L) => `<i class="${L.lv <= lv ? 'on' : ''}"></i>`).join('')}</span>`;
+  const memFaq = [
+    { q: '혼플 회원 가입은 꼭 해야 하나요?', a: '아니요. 플레이스 보기, 이야기 쓰기, 가고 싶어요는 가입하지 않아도 그대로 쓸 수 있습니다. 가입하면 다녀온 곳에 도장을 찍고 포인트와 자리 등급을 모을 수 있습니다.' },
+    { q: '가입할 때 무엇을 적나요?', a: '닉네임과 비밀번호만 적습니다. 이메일, 전화번호, 실명은 받지 않습니다. 대신 가입할 때 한 번 보여 드리는 복구 코드로 비밀번호를 다시 정할 수 있으니 꼭 저장해 두세요.' },
+    { q: '게시판에 내 닉네임이 보이나요?', a: '보이지 않습니다. 이야기 게시판에는 지금처럼 그날의 이름만 붙고, 원하면 자리 등급 하나만 옆에 붙습니다. 누가 쓴 글인지는 회원이어도 알 수 없습니다.' },
+    { q: '등급은 어떻게 올라가나요?', a: `포인트와 도장 수를 함께 봅니다. 예를 들어 바 좌석은 ${MEM.levels[2].min}포인트와 도장 ${MEM.levels[2].stamps}곳(분류 ${MEM.levels[2].cats}가지)이 모두 채워져야 올라갑니다. 글만 많이 써서는 오르지 않고, 실제로 혼자 다녀와야 오르도록 만들었습니다.` },
+    { q: '도장은 다녀온 걸 어떻게 확인하나요?', a: '따로 확인하지 않습니다. 다녀온 곳에 스스로 찍는 기록입니다. 대신 하루에 포인트가 붙는 도장은 세 곳까지라 몰아서 찍어도 등급이 빨리 오르지 않습니다.' },
+    { q: '탈퇴하면 어떻게 되나요?', a: '내 혼플 맨 아래에서 비밀번호를 넣고 탈퇴하면 계정, 도장, 포인트, 한 줄 팁이 바로 지워집니다. 게시판에 쓴 글과 답글은 누가 썼는지 알 수 없는 익명 글로 남습니다.' }
+  ];
+  write('members.html', shell({
+    path: '/members', file: 'members.html',
+    title: '혼플 회원 등급 — 다녀온 곳에 도장 찍고 자리 옮겨 앉기',
+    desc: `혼플 회원은 혼자 다녀온 곳에 도장을 찍고, 입구에서 명예석까지 여섯 단계 자리 등급을 올립니다. 포인트 쌓는 법, 등업 조건, 배지 ${MEM.badges.length}가지를 정리했습니다.`,
+    crumbs: [{ name: '회원 등급', path: '/members' }],
+    scripts: ['member.js'],
+    ld: [faqLdOf(memFaq)],
+    body: `
+<section class="ph mem-hero"><div class="wrap">
+  <h1>혼자 다녀온 곳마다 도장 하나,<br>자리 하나씩 안쪽으로</h1>
+  <p>혼플 회원은 다녀온 플레이스에 도장을 찍습니다. 도장과 포인트가 쌓이면 입구에서 창가석, 바 좌석, 카운터석을 거쳐 단골석과 명예석까지 자리를 옮겨 앉습니다.</p>
+  <div class="mem-cta" data-mem-cta><a class="btn lamp" href="/join">닉네임만으로 가입하기</a><a class="btn ghost" href="/join#login">로그인</a></div>
+</div></section>
+
+<div class="wrap">
+  <div class="answer"><b>짧게 답하면</b><ul><li>가입은 닉네임과 비밀번호만 받습니다. 이메일·전화번호는 받지 않습니다.</li><li>다녀온 곳에 <b>다녀왔어요</b> 도장을 찍으면 ${MEM.points.find((x) => x.kind === 'stamp').pts}포인트, 글·답글·제보에도 포인트가 쌓입니다.</li><li>등급은 포인트와 도장 수를 함께 봐서, 실제로 혼자 다녀와야 올라갑니다.</li><li>게시판에는 지금처럼 그날의 이름만 붙고, 원하면 자리 등급만 함께 보입니다.</li></ul></div>
+
+  <h2 class="sec" id="levels">여섯 가지 자리</h2>
+  <ol class="lv-ladder">
+    ${MEM.levels.map((L) => `<li class="lv-step lv${L.lv}">
+      <div class="lv-head">${seatsRow(L.lv)}<span class="lv-no">${L.lv}단계</span></div>
+      <h3>${esc(L.name)}</h3>
+      <p class="lv-line">${esc(L.line)}</p>
+      <p class="lv-cond"><b>오르는 조건</b> ${esc(cond(L))}</p>
+      <p class="lv-perk"><b>달라지는 것</b> ${esc(L.perk)}</p>
+    </li>`).join('')}
+  </ol>
+  <p class="muted small">조건은 모두 채워야 올라갑니다. ‘분류’는 혼밥·혼술·카페처럼 플레이스의 아홉 가지 분류, ‘동네’는 마포구·중구처럼 시·구 단위입니다.</p>
+
+  <h2 class="sec" id="points">포인트 쌓는 법</h2>
+  <div class="ctable-wrap"><table class="ctable mem-table">
+    <thead><tr><th scope="col">활동</th><th scope="col">포인트</th><th scope="col">언제</th></tr></thead>
+    <tbody>${MEM.points.map((x) => `<tr><th scope="row">${esc(x.label)}</th><td>+${x.pts}</td><td>${esc(x.how)}</td></tr>`).join('')}</tbody>
+  </table></div>
+
+  <h2 class="sec" id="badges">배지 ${MEM.badges.length}가지</h2>
+  <ul class="badge-grid">
+    ${MEM.badges.map((b) => `<li><span class="bdg">${ICON('i-stamp')}</span><b>${esc(b.name)}</b><span>${esc(b.how)}</span></li>`).join('')}
+  </ul>
+
+  <section class="mem-rank" data-rank hidden>
+    <h2 class="sec">이달의 단골</h2>
+    <p class="muted small">카운터석 이상 회원 가운데 이번 달 포인트를 많이 모은 분들입니다. 명단 공개를 켠 분만 보입니다.</p>
+    <ol class="rank-list" data-rank-month></ol>
+    <div data-rank-honor hidden><h3 class="chips-h">명예석</h3><p class="honor-list" data-rank-honor-list></p></div>
+  </section>
+
+  <div class="read">
+    <h2 class="sec">익명은 그대로입니다</h2>
+    <p>혼플은 <a href="/guide/why-anonymous">이름을 묻지 않는 게시판</a>에서 시작했습니다. 회원 기능을 더해도 이 원칙은 바꾸지 않습니다. 게시판 글에는 그날의 이름만 붙고, 회원 닉네임은 나만 보는 내 혼플과, 직접 공개를 켠 경우의 단골 명단에만 쓰입니다. 한 줄 팁에도 닉네임 대신 자리 등급만 붙습니다.</p>
+    ${faqHtml('회원 등급, 자주 묻는 것', memFaq)}
+  </div>
+</div>
+`
+  }));
+
+  write('join.html', shell({
+    path: '/join', file: 'join.html',
+    title: '가입 · 로그인',
+    desc: '닉네임과 비밀번호만으로 혼플 회원이 되어 다녀온 곳에 도장을 찍고 자리 등급을 모읍니다.',
+    noIndex: true,
+    scripts: ['member.js'],
+    crumbs: [{ name: '회원 등급', path: '/members' }, { name: '가입 · 로그인', path: '/join' }],
+    body: `
+<section class="ph"><div class="wrap read">
+  <h1>혼플 회원</h1>
+  <p>닉네임과 비밀번호만 받습니다. 가입하면 다녀온 곳에 도장을 찍고 <a href="/members">자리 등급</a>을 모을 수 있어요.</p>
+</div></section>
+<div class="wrap read" data-join>
+  <div class="seg" role="tablist" aria-label="가입 또는 로그인">
+    <button type="button" role="tab" data-mode="join" aria-selected="true">가입</button>
+    <button type="button" role="tab" data-mode="login" aria-selected="false">로그인</button>
+    <button type="button" role="tab" data-mode="reset" aria-selected="false">비밀번호 다시 정하기</button>
+  </div>
+
+  <form class="form" data-form="join">
+    <div class="field"><label for="j-nick">닉네임</label><input id="j-nick" name="nick" maxlength="12" autocomplete="username" required><p class="help">2~12자. 게시판에는 보이지 않고, 로그인할 때와 내 혼플에서만 씁니다.</p></div>
+    <div class="field"><label for="j-pw">비밀번호</label><input id="j-pw" name="password" type="password" minlength="8" autocomplete="new-password" required><p class="help">8자 이상, 영문과 숫자를 함께.</p></div>
+    <label class="agree"><input type="checkbox" name="agree" required><span>만 14세 이상이며, <a href="/terms" target="_blank" rel="noopener">이용약관</a>과 <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a>에 동의합니다. 닉네임·비밀번호(암호화)·활동 기록을 회원 서비스 제공을 위해 탈퇴할 때까지 보관합니다.</span></label>
+    <div class="submit"><button class="btn lamp" type="submit">가입하기</button></div>
+    <p class="form-err hide" data-err></p>
+  </form>
+
+  <form class="form hide" data-form="login">
+    <div class="field"><label for="l-nick">닉네임</label><input id="l-nick" name="nick" maxlength="12" autocomplete="username" required></div>
+    <div class="field"><label for="l-pw">비밀번호</label><input id="l-pw" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="submit"><button class="btn lamp" type="submit">로그인</button></div>
+    <p class="form-err hide" data-err></p>
+  </form>
+
+  <form class="form hide" data-form="reset">
+    <p class="small muted" style="margin:0 0 14px">가입할 때 받은 복구 코드로 비밀번호를 다시 정합니다. 이메일을 받지 않기 때문에 복구 코드가 없으면 계정을 되찾을 수 없어요.</p>
+    <div class="field"><label for="r-nick">닉네임</label><input id="r-nick" name="nick" maxlength="12" autocomplete="username" required></div>
+    <div class="field"><label for="r-code">복구 코드</label><input id="r-code" name="recovery" placeholder="XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" required></div>
+    <div class="field"><label for="r-pw">새 비밀번호</label><input id="r-pw" name="password" type="password" minlength="8" autocomplete="new-password" required></div>
+    <div class="submit"><button class="btn lamp" type="submit">비밀번호 바꾸기</button></div>
+    <p class="form-err hide" data-err></p>
+  </form>
+
+  <div class="recovery hide" data-recovery>
+    <h2>복구 코드를 저장해 주세요</h2>
+    <p>비밀번호를 잊었을 때 이 코드로만 다시 정할 수 있습니다. 혼플도 이 코드를 다시 보여 드릴 수 없어요.</p>
+    <code data-code></code>
+    <div class="submit"><button class="btn ghost" type="button" data-copy>복사하기</button><button class="btn lamp" type="button" data-done>저장했어요</button></div>
+  </div>
+</div>
+`
+  }));
+
+  write('me.html', shell({
+    path: '/me', file: 'me.html',
+    title: '내 혼플',
+    desc: '내 자리 등급, 도장, 배지, 포인트 기록.',
+    noIndex: true,
+    scripts: ['member.js'],
+    crumbs: [{ name: '내 혼플', path: '/me' }],
+    body: `
+<div class="wrap" data-me>
+  <p class="muted" style="padding:60px 0" data-me-loading>불러오는 중…</p>
+</div>
+`
+  }));
+}
 
 /* 옛 주소 호환: /space.html?id=xxx → /place/xxx */
 write('space.html', shell({

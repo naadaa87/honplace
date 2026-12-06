@@ -46,6 +46,7 @@
     ['posts', '글 관리'],
     ['reported', '신고'],
     ['subs', '제보'],
+    ['members', '회원'],
     ['hosts', '호스트'],
     ['places', '플레이스'],
     ['photos', '사진'],
@@ -203,6 +204,44 @@
     });
   }
 
+  /* ── 회원 ─────────────────────────────── */
+  let memQ = '';
+  async function viewMembers() {
+    const [d, t] = await Promise.all([api('what=members&q=' + encodeURIComponent(memQ)), api('what=tips')]);
+    if (!d.ready) return `<div class="ad-err">회원 테이블이 아직 없습니다. Cloudflare D1 콘솔에서 <code>migrations/006-members.sql</code> 을 한 번 실행해 주세요.</div>`;
+    const lvName = (lv) => (d.levels.find((x) => x.lv === lv) || {}).name || lv;
+    const by = Object.fromEntries(d.byLevel.map((x) => [x.level, x.n]));
+    return `
+      <div class="ad-tiles">
+        <div class="ad-tile"><small>전체 회원</small><b>${d.total}</b><span>최근 7일 가입 ${d.week}</span></div>
+        <div class="ad-tile"><small>찍힌 도장</small><b>${d.stamps}</b><span>회원 1명당 ${d.total ? (d.stamps / d.total).toFixed(1) : 0}개</span></div>
+        <div class="ad-tile"><small>등급 분포</small><b>${d.levels.map((l) => by[l.lv] || 0).join(' · ')}</b><span>${d.levels.map((l) => l.name).join(' · ')}</span></div>
+      </div>
+      <div class="ad-filters"><input type="search" data-memq value="${H.esc(memQ)}" placeholder="닉네임 검색" aria-label="닉네임 검색"><button class="btn ghost sm" data-memgo>찾기</button></div>
+      <table class="ad-table"><thead><tr><th>닉네임</th><th>등급</th><th class="r">포인트</th><th class="r">도장</th><th class="r">연속</th><th>가입</th><th>상태</th></tr></thead><tbody>
+        ${d.members.map((m) => `<tr data-mid="${H.esc(m.id)}"><td><b>${H.esc(m.nick)}</b></td><td>${m.level}단계 ${H.esc(lvName(m.level))}</td><td class="r">${m.points}</td><td class="r">${m.stamps}</td><td class="r">${m.streak}</td><td class="ad-when">${fmt(m.created_at)}</td>
+          <td>${m.status === 'ok' ? '<button class="btn ghost sm" data-mst="blocked">이용 멈춤</button>' : '<span class="ad-warn">멈춤</span> <button class="btn ghost sm" data-mst="ok">풀기</button>'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">아직 회원이 없습니다.</td></tr>'}
+      </tbody></table>
+      <h2 class="ad-h">최근 한 줄 팁</h2>
+      <table class="ad-table"><tbody>
+        ${(t.tips || []).map((x) => `<tr data-tip="${H.esc(x.id)}"><td><a href="/place/${H.esc(x.space_id)}" target="_blank" rel="noopener">${H.esc(x.space_id)}</a></td><td>${H.esc(x.body)}</td><td class="muted small">${H.esc(x.nick || '')}</td><td class="ad-when">${fmt(x.created_at)}</td>
+          <td>${x.hidden ? '<button class="btn ghost sm" data-tiph="0">다시 보이기</button>' : '<button class="btn ghost sm" data-tiph="1">숨기기</button>'}</td></tr>`).join('') || '<tr><td class="muted">아직 팁이 없습니다.</td></tr>'}
+      </tbody></table>
+      <p class="muted small">등급·포인트 규칙은 <code>data/members.json</code> 에서 바꿉니다. 제보 탭에서 회원 제보를 ‘처리 완료’로 바꾸면 그 회원에게 ‘제보 반영’ 포인트가 자동으로 갑니다.</p>`;
+  }
+  function bindMembers() {
+    const body = H.qs('[data-body]');
+    const go = () => { memQ = H.qs('[data-memq]', body).value.trim(); render(); };
+    H.qs('[data-memgo]', body)?.addEventListener('click', go);
+    H.qs('[data-memq]', body)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    body.addEventListener('click', async (e) => {
+      const ms = e.target.closest('[data-mst]');
+      if (ms) { await post({ action: 'member-status', id: ms.closest('tr').dataset.mid, status: ms.dataset.mst }); H.toast('바꿨습니다'); render(); return; }
+      const th = e.target.closest('[data-tiph]');
+      if (th) { await post({ action: 'tip-hide', id: th.closest('tr').dataset.tip, hidden: th.dataset.tiph === '1' }); H.toast('바꿨습니다'); render(); }
+    });
+  }
+
   /* ── 제보 ─────────────────────────────── */
   let subStatus = 'new';
   async function viewSubs() {
@@ -214,6 +253,7 @@
           <b>${H.esc(s.name)}</b>
           ${s.fix_id ? `<span class="tag">수정 제안 · ${H.esc(s.fix_id)}</span>` : '<span class="tag kind">신규</span>'}
           <span class="muted small">${fmt(s.created_at)}</span>
+          ${s.member_id ? '<span class="tag">회원 제보</span>' : ''}
           <span class="ad-status s-${H.esc(s.status || 'new')}">${s.status === 'done' ? '처리됨' : s.status === 'skip' ? '보류' : '대기'}</span>
         </div>
         <dl class="ad-dl">
@@ -649,6 +689,7 @@
       else if (tab === 'posts') { setBody(await viewPosts(false)); bindPosts(); }
       else if (tab === 'reported') { setBody(await viewPosts(true)); bindPosts(); }
       else if (tab === 'subs') { setBody(await viewSubs()); bindSubs(); }
+      else if (tab === 'members') { setBody(await viewMembers()); bindMembers(); }
       else if (tab === 'hosts') { setBody(await viewHosts()); bindHosts(); }
       else if (tab === 'places') { setBody(await viewPlaces()); bindPlaces(); }
       else if (tab === 'search') { setBody(await viewSearch()); bindSearch(); }
