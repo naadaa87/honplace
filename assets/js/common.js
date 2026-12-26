@@ -51,6 +51,26 @@
     j.categories.forEach((c) => (H.CATS[c.id] = c));
     cache.spaces = j; return j;
   };
+  /* 마음으로 고르기 — 기준은 /data/moods.json. tools/build.mjs 의 moodHas 와 같은 계산입니다 */
+  H.loadMoods = async () => {
+    if (cache.moods) return cache.moods;
+    try { cache.moods = (await (await fetch('/data/moods.json', { cache: 'no-cache' })).json()).moods || []; } catch { cache.moods = []; }
+    return cache.moods;
+  };
+  H.moodHas = (m, s) => (Array.isArray(s.moods) ? s.moods.includes(m.id)
+    : (m.rule || []).some((c) => (!c.talk || c.talk.includes(s.talk)) && (!c.soloMin || s.solo >= c.soloMin) && (!c.cats || c.cats.includes(s.cat)) && (!c.notCats || !c.notCats.includes(s.cat))));
+  /* 신청서의 '어떤 마음에 맞는 곳인가요' 고르기. 돌려주는 함수를 부르면 고른 이름을 쉼표로 이어 줍니다 */
+  H.moodPick = (form) => {
+    const box = form && form.querySelector('[data-moodpick]');
+    if (!box) return () => '';
+    box.addEventListener('click', (e) => {
+      const c = e.target.closest('.chip'); if (!c) return;
+      c.setAttribute('aria-pressed', String(c.getAttribute('aria-pressed') !== 'true'));
+    });
+    const pre = new URL(location.href).searchParams.get('mood');
+    if (pre) box.querySelectorAll('.chip').forEach((c) => { if (c.dataset.v === pre) c.setAttribute('aria-pressed', 'true'); });
+    return () => [...box.querySelectorAll('.chip[aria-pressed="true"]')].map((c) => c.textContent.trim()).join(', ');
+  };
   H.loadGuides = async () => {
     if (cache.guides) return cache.guides;
     const r = await fetch('/data/guides.json', { cache: 'no-cache' });

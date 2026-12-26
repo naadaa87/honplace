@@ -25,9 +25,12 @@
     });
   });
 
+  const pickedMoods = H.moodPick(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form).entries());
+    const md = pickedMoods();
+    if (md && !data.fix_id) data.note = `${data.note.trim()}\n[맞는 마음] ${md}`;
     if (!data.name.trim() || !data.note.trim()) { H.toast('이름과 내용은 꼭 적어 주세요'); return; }
     const btn = form.querySelector('[type=submit]'); btn.disabled = true;
     try {

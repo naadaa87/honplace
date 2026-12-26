@@ -1,6 +1,7 @@
 /* 혼플 host.js — 호스트 등록 신청 폼 */
 (async function () {
   const form = H.qs('[data-host-form]');
+  const pickedMoods = H.moodPick(form);
   if (!form) return;
 
   const done = H.qs('[data-host-done]');
@@ -121,6 +122,8 @@
 
     const data = Object.fromEntries(new FormData(form).entries());
     delete data.space_q;
+    const md = pickedMoods();
+    if (md) data.message = `[맞는 마음] ${md}${data.message ? '\n' + data.message : ''}`;
     /* 사업자등록번호는 선택이지만, 적었다면 열 자리인지 먼저 봅니다 (접힌 칸에 있어 서버 오류만으로는 찾기 어렵습니다) */
     const bizDigits = String(data.biz_no || '').replace(/\D/g, '');
     if (bizDigits && bizDigits.length !== 10) {

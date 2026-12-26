@@ -1,8 +1,10 @@
 /* 혼플 spaces.js */
 (async function () {
   const { categories, spaces } = await H.loadSpaces();
+  const moods = await H.loadMoods();
   const url = new URL(location.href);
   const state = {
+    mood: url.searchParams.get('mood') || '',
     cat: url.searchParams.get('cat') || '',
     talk: url.searchParams.get('talk') || '',   // '', '0', '1', '2', '12'
     time: url.searchParams.get('time') || '',
@@ -87,9 +89,11 @@
   const order = (a, b) => (view === 'card' ? Number(!!covers[b.id]) - Number(!!covers[a.id]) : 0) || b.solo - a.solo || a.name.localeCompare(b.name, 'ko');
 
   function apply() {
-    if (first && view === 'card' && !state.cat && !state.talk && !state.time && !state.q && !state.saved && !shared.length) { first = false; paint(); return; }
+    if (first && view === 'card' && !state.mood && !state.cat && !state.talk && !state.time && !state.q && !state.saved && !shared.length) { first = false; paint(); return; }
     first = false;
     let r = shared.length ? spaces.filter((s) => shared.includes(s.id)) : spaces.slice();
+    const mood = state.mood && moods.find((m) => m.id === state.mood);
+    if (mood) r = r.filter((s) => H.moodHas(mood, s));
     if (state.cat) r = r.filter((s) => s.cat === state.cat);
     if (state.talk === '0') r = r.filter((s) => s.talk === 0);
     if (state.talk === '1') r = r.filter((s) => s.talk === 1);

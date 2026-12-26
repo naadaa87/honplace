@@ -526,6 +526,9 @@
     if (!ta) return;
     fetch('/data/spaces.json', { cache: 'no-cache' }).then((r) => r.text()).then((t) => { ta.value = t; });
 
+    /* 마음(moods)에 data/moods.json 에 없는 값을 적으면 빌드가 멈추므로 여기서 먼저 잡습니다 */
+    let moodIds = null;
+    H.loadMoods().then((m) => { if (m.length) moodIds = new Set(m.map((x) => x.id)); });
     const check = () => {
       try {
         const j = JSON.parse(ta.value);
@@ -537,6 +540,8 @@
         for (const s of j.spaces) {
           const miss = need.filter((k) => s[k] === undefined);
           if (miss.length) throw new Error(`${s.id || '이름 없음'} — 빠진 항목: ${miss.join(', ')}`);
+          const badMood = moodIds && Array.isArray(s.moods) ? s.moods.filter((x) => !moodIds.has(x)) : [];
+          if (badMood.length) throw new Error(`${s.id} — 모르는 마음: ${badMood.join(', ')} (쓸 수 있는 값: ${[...moodIds].join(', ')})`);
         }
         valid.textContent = `이상 없음 · ${j.spaces.length}곳`;
         valid.className = 'ad-valid ok';

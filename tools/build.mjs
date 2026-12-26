@@ -28,6 +28,7 @@ const seo = read('data/seo.json');
 const { picks } = read('data/picks.json');
 const wordsData = read('data/words.json');
 const MEM = read('data/members.json');
+const MOODS = read('data/moods.json').moods;
 setSeo(seo);
 const SITEMAP_SKIP = new Set(['/404', '/space', '/admin', '/host/center']);   // 사이트맵·수정일 기록에서 빼는 주소
 const LASTMOD_FILE = path.join(ROOT, 'data/lastmod.json');
@@ -129,6 +130,22 @@ for (const a of areas) {
   }
 }
 const areaCatOf = (slug, cat) => areaCats.find((x) => x.a.slug === slug && x.c.id === cat);
+
+/* 마음으로 고르기 — 업종이 아니라 '지금 어떤 마음인가'로 나눕니다.
+   기준은 data/moods.json 의 rule, 항목에 moods 를 직접 적었으면 그 값만 씁니다.
+   같은 계산을 화면 쪽(assets/js/common.js 의 H.moodHas)도 합니다. 고칠 때는 둘 다 고치세요. */
+const MOOD_IDS = new Set(MOODS.map((m) => m.id));
+for (const s of spaces) for (const id of s.moods || []) if (!MOOD_IDS.has(id)) throw new Error(`${s.id}: 모르는 마음 "${id}" (data/moods.json 에 없는 값)`);
+const moodRule = (m, s) => (m.rule || []).some((c) => (!c.talk || c.talk.includes(s.talk)) && (!c.soloMin || s.solo >= c.soloMin) && (!c.cats || c.cats.includes(s.cat)) && (!c.notCats || !c.notCats.includes(s.cat)));
+const moodHas = (m, s) => (Array.isArray(s.moods) ? s.moods.includes(m.id) : moodRule(m, s));
+const moodsOf = (s) => MOODS.filter((m) => moodHas(m, s));
+const fmtNT = (t, n, k) => fmtN(t, n).replace(/\{t\}/g, k);
+const moodList = MOODS.map((m) => {
+  const list = bestFirst(spaces.filter((s) => isPlace(s) && moodHas(m, s)));
+  const types = spaces.filter((s) => !isPlace(s) && moodHas(m, s));
+  return { ...m, list, types, countText: [list.length ? `${list.length}곳` : '', types.length ? `유형 ${types.length}개` : ''].filter(Boolean).join(' · ') };
+});
+const MOOD_NOTE = '마음은 혼플이 대화 온도와 혼자 지수, 공간 성격을 보고 나눈 것입니다. 한 곳이 여러 마음에 들 수 있습니다.';
 
 /* 상황별 모음 조건 */
 const tagText = (s) => `${s.name} ${(s.tags || []).join(' ')}`;
@@ -348,12 +365,19 @@ const faqLd = (bs) => {
       isPartOf: { '@id': SITE + '/#website' },
       about: { '@type': 'Thing', name: '혼자 가기 좋은 장소' },
       dateModified: '@lastmod',
-      hasPart: [...categories.map((c) => ({ '@type': 'CollectionPage', name: fmtN(CK[c.id].title, ''), url: `${SITE}/c/${c.id}` })), ...pickList.map((p) => ({ '@type': 'CollectionPage', name: p.h1, url: `${SITE}/pick/${p.id}` }))]
+      hasPart: [...categories.map((c) => ({ '@type': 'CollectionPage', name: fmtN(CK[c.id].title, ''), url: `${SITE}/c/${c.id}` })), ...moodList.map((m) => ({ '@type': 'CollectionPage', name: m.h1, url: `${SITE}/mood/${m.id}` })), ...pickList.map((p) => ({ '@type': 'CollectionPage', name: p.h1, url: `${SITE}/pick/${p.id}` }))]
     }],
     body: `
 <section class="hero"><div class="wrap">
   <p class="now" data-now>지금 갈 수 있는 플레이스부터 골라 두었어요.</p>
   <h1>오늘은 혼자 가기<br>좋은 플레이스로.</h1>
+  <div class="moodfirst">
+    <div class="mf-h"><h2>지금 어떤 마음인가요</h2><a href="/mood">마음으로 고르기 전체</a></div>
+    <div class="moodgrid">
+${moodList.map((m) => `      <a class="moodcard" href="/mood/${m.id}" data-track="cta" data-track-label="home-mood-${m.id}">${ICON('mood-' + m.id)}<span class="t">${esc(m.label)}</span><span class="d">${esc(m.short)}</span></a>`).join('\n')}
+    </div>
+  </div>
+  <p class="sent-h">조건으로 바로 찾기</p>
   <p class="sentence" data-sentence>오늘은 <button type="button" class="blank" data-k="mood" data-ph="어떤" data-empty="true" aria-expanded="false">어떤</button> 날이에요. <button type="button" class="blank" data-k="time" data-ph="언제" data-empty="true" aria-expanded="false">언제</button> 나갈 생각이고, 쓸 수 있는 돈은 <button type="button" class="blank" data-k="budget" data-ph="얼마쯤" data-empty="true" aria-expanded="false">얼마쯤</button>.</p>
   <div class="options" data-options></div>
   <p class="hint">빈칸을 눌러 채우면 맞는 플레이스가 나옵니다. 하나만 채워도 됩니다.</p>
@@ -514,6 +538,10 @@ ${articles.slice(0, 5).map((a) => `    <a class="gi" href="/magazine/${a.id}"><s
 <section><div class="wrap">
   <div class="filters" data-filters>
     <label class="search">${ICON('i-search')}<input type="search" data-q placeholder="이름, 동네, 분위기로 찾기" aria-label="플레이스 검색"></label>
+    <div class="frow"><span class="fl">마음</span><div class="chips scroll">
+      <button class="chip" data-k="mood" data-v="">전부</button>
+${moodList.map((m) => `      <button class="chip" data-k="mood" data-v="${m.id}">${esc(m.label)}</button>`).join('\n')}
+    </div></div>
     <div class="frow"><span class="fl">종류</span><div class="chips scroll" data-f-cat></div></div>
     <div class="frow"><span class="fl">대화</span><div class="chips scroll">
       <button class="chip" data-k="talk" data-v="">전부</button>
@@ -807,6 +835,7 @@ for (const s of spaces) {
         <div class="sns-grid" data-sns-list></div>
       </section>` : ''}
       ${s.tags?.length ? `<div class="tags">${s.tags.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      ${moodsOf(s).length ? `<div class="sp-moods"><span class="fl">이런 마음일 때</span>${moodsOf(s).map((m) => `<a class="chip sm" href="/mood/${m.id}">${ICON('mood-' + m.id)}${esc(m.label)}</a>`).join('')}</div>` : ''}
 
       <h2 id="way">${s.kind === 'type' ? '가까운 곳 찾기' : '찾아가는 길'}</h2>
       ${s.kind === 'type' ? `<p>특정 가게가 아니라 이런 종류의 곳을 묶어 소개한 항목입니다. 지도에서 가까운 곳을 찾아보세요.</p>` : `<dl class="sp-info">
@@ -913,6 +942,10 @@ for (const c of categories) {
 </div></section>
 <div class="wrap">${answerBox('짧게 답하면', esc(short.replace(/,$/, '.')))}</div>
 ${L.intro?.length ? `<div class="wrap"><div class="read landing-intro">${L.intro.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>` : ''}
+${(() => {
+  const ms = moodList.map((m) => ({ m, n: spaces.filter((x) => x.cat === c.id && moodHas(m, x)).length })).filter((x) => x.n >= 2);
+  return ms.length >= 2 ? `<div class="wrap"><h2 class="sec">마음으로 좁히기</h2><div class="chips wrapchips">${ms.map(({ m, n }) => `<a class="chip" href="/spaces?mood=${m.id}&cat=${c.id}">${ICON('mood-' + m.id)}${esc(m.label)} <span class="n">${n}</span></a>`).join('')}</div></div>` : '';
+})()}
 ${acs.length ? `<div class="wrap"><h2 class="sec">동네별 ${esc(ck.phrase)}</h2><div class="chips wrapchips">${acs.map((x) => `<a class="chip" href="${x.path}">${esc(x.a.name)} <span class="n">${x.list.length}</span></a>`).join('')}</div></div>` : ''}
 <div class="wrap">
   <h2 class="sec">${esc(c.label)} ${list.length}곳</h2>
@@ -1034,7 +1067,7 @@ for (const ac of areaCats) {
   ${grid(photoFirst(list), { cat: false })}
 </div>
 <div class="wrap"><div class="read">${faqHtml(`${heading}, 자주 묻는 것`, faq)}</div></div>
-<section class="wrap" style="padding:24px 0 40px">
+<section class="wrap" style="padding-top:24px;padding-bottom:40px">
   ${sibs.length ? `<h2 class="sec">${esc(a.name)}의 다른 종류</h2><div class="chips wrapchips">${sibs.map((x) => `<a class="chip" href="${x.path}">${esc(CK[x.c.id].phrase)} <span class="n">${x.list.length}</span></a>`).join('')}<a class="chip" href="/area/${a.slug}">${esc(a.name)} 전체</a></div>` : `<p><a class="chip" href="/area/${a.slug}">${esc(a.name)} 전체 보기</a></p>`}
   ${others.length ? `<h2 class="sec">다른 동네의 ${esc(ck.phrase)}</h2><div class="chips wrapchips">${others.map((x) => `<a class="chip" href="${x.path}">${esc(x.a.name)} <span class="n">${x.list.length}</span></a>`).join('')}<a class="chip" href="/c/${c.id}">전국 ${esc(c.label)}</a></div>` : ''}
   ${inPicks.length ? `<h2 class="sec">상황별로 보기</h2><div class="chips wrapchips">${inPicks.map((pk) => `<a class="chip" href="/pick/${pk.id}">${esc(pk.h1)}</a>`).join('')}</div>` : ''}
@@ -1053,7 +1086,7 @@ write('pick.html', shell({
   crumbs: [{ name: '상황별로 고르기', path: '/pick' }],
   ld: [{ '@type': 'ItemList', name: '상황별로 고르는 혼자 갈 만한 곳', itemListElement: pickList.map((p, i) => ({ '@type': 'ListItem', position: i + 1, url: `${SITE}/pick/${p.id}`, name: p.h1 })) }],
   body: `
-<section class="ph"><div class="wrap read"><h1>상황별로 고르기</h1><p>‘어디 가지’보다 ‘지금 어떤 상황이지’로 고르면 빨리 정해집니다. 상황마다 맞는 곳만 모아 두었습니다.</p></div></section>
+<section class="ph"><div class="wrap read"><h1>상황별로 고르기</h1><p>‘어디 가지’보다 ‘지금 어떤 상황이지’로 고르면 빨리 정해집니다. 상황마다 맞는 곳만 모아 두었습니다. 조용히 있고 싶은지, 누군가와 어울리고 싶은지처럼 마음이 먼저라면 <a href="/mood" style="text-decoration:underline">마음으로 고르기</a>가 맞습니다.</p></div></section>
 <div class="wrap read" style="padding-top:12px">
   <div class="gtoc">
 ${pickList.map((p) => `    <a class="gi" href="/pick/${p.id}"><span class="l1"><span class="t">${esc(p.h1)}</span><span class="lead-line"></span><span class="m">${p.list.length}곳</span></span><span class="sub">${esc(p.lead)}</span></a>`).join('\n')}
@@ -1102,9 +1135,87 @@ ${mags.length || gds.length ? `<section class="ed"><div class="wrap">
   <div class="lead"><h2>함께<br>읽기</h2><p>이 상황을 더 길게 다룬 글입니다.</p></div>
   <div class="gtoc">${[...gds.map((g) => ({ url: `/guide/${g.id}`, t: g.title, l: g.lead, m: g.minutes })), ...mags.map((a) => ({ url: `/magazine/${a.id}`, t: a.title, l: a.lead, m: a.minutes }))].map((x) => `<a class="gi" href="${x.url}"><span class="l1"><span class="t">${esc(x.t)}</span><span class="lead-line"></span><span class="m">${x.m}분</span></span><span class="sub">${esc(x.l)}</span></a>`).join('')}</div>
 </div></section>` : ''}
-<section class="wrap" style="padding:24px 0 40px">
+<section class="wrap" style="padding-top:24px;padding-bottom:40px">
   <h2 class="sec">다른 상황</h2>
   <div class="chips wrapchips">${pickList.filter((x) => x.id !== p.id).map((x) => `<a class="chip" href="/pick/${x.id}">${esc(x.h1)} <span class="n">${x.list.length}</span></a>`).join('')}</div>
+</section>
+`
+  }));
+}
+
+/* ══════════════════════════════════════════
+   5-2b. 마음으로 고르기 (/mood, /mood/<id>)
+   업종이 아니라 '지금 어떤 마음인가'로 나눈 모음입니다. 글과 기준은 data/moods.json.
+   ══════════════════════════════════════════ */
+write('mood.html', shell({
+  path: '/mood', file: 'mood.html',
+  title: '마음으로 고르기 — 혼자 조용히, 함께 어울리기, 인연 만나기, 사람 아닌 존재와',
+  desc: '혼자 조용히 있고 싶을 때, 사람들과 어울리고 싶을 때, 인연을 만나고 싶을 때, 동물이나 캐릭터 곁에 있고 싶을 때. 업종이 아니라 지금 마음에 맞춰 혼자 갈 곳을 고릅니다.',
+  crumbs: [{ name: '마음으로 고르기', path: '/mood' }],
+  ld: [{ '@type': 'CollectionPage', name: '마음으로 고르기', url: SITE + '/mood', isPartOf: { '@id': SITE + '/#website' }, dateModified: '@lastmod',
+    hasPart: moodList.map((m) => ({ '@type': 'CollectionPage', name: m.h1, url: `${SITE}/mood/${m.id}` })) }],
+  body: `
+<section class="ph"><div class="wrap"><h1>마음으로 고르기</h1><p>같은 카페라도 조용히 있으려고 가는 날이 있고, 누군가와 이야기하려고 가는 날이 있습니다. 혼플은 업종보다 먼저 지금 어떤 마음인지로 갈 곳을 나눠 두었습니다.</p></div></section>
+<div class="wrap" style="padding-top:12px">
+  <div class="moodgrid wide">
+${moodList.map((m) => `    <a class="moodcard" href="/mood/${m.id}">${ICON('mood-' + m.id)}<span class="t">${esc(m.label)}</span><span class="d">${esc(m.short)}</span><span class="n">${m.countText}</span></a>`).join('\n')}
+  </div>
+  <p class="muted small" style="margin:16px 0 0">${MOOD_NOTE} <a href="/spaces" style="text-decoration:underline">플레이스 목록</a>에서 마음과 종류, 시간을 함께 걸어 볼 수도 있습니다.</p>
+</div>
+<section class="wrap" style="padding-top:28px;padding-bottom:40px">
+  <h2 class="sec">다른 방법으로 고르기</h2>
+  <div class="chips wrapchips"><a class="chip" href="/pick">상황별로 고르기</a><a class="chip" href="/spaces">종류별로 보기</a><a class="chip" href="/test">혼자력 테스트</a></div>
+</section>
+`
+}));
+
+for (const m of moodList) {
+  const list = m.list, types = m.types;
+  const nP = list.length, nT = types.length;
+  const groupsM = new Map();
+  list.forEach((s) => { const k = CAT[s.cat].label; if (!groupsM.has(k)) groupsM.set(k, []); groupsM.get(k).push(s); });
+  const ordered = [...groupsM.entries()].sort((x, y) => y[1].length - x[1].length);
+  const grouped = nP >= 12;
+  const shortM = nP
+    ? `${m.lead} 지금 ${nP}곳${nT ? `과 유형 소개 ${nT}개` : ''}가 있${nP >= 12 ? `고, ${ordered.slice(0, 3).map(([k, v]) => `${k} ${v.length}곳`).join(', ')} 순으로 많습니다.` : '습니다.'}`
+    : `${m.lead} 지금은 유형 소개 ${nT}개가 있습니다.`;
+  const faq = nP >= 12 ? [...m.faq, { q: '어느 동네에 많나요?', a: `혼플에 등록된 곳으로 보면 ${spread(list, 4)} 순입니다. 동네를 먼저 정하면 고르기가 쉬워집니다.` }] : m.faq;
+  const title = fmtNT(m.title, nP, nT), desc = fmtNT(m.desc, nP, nT);
+  write(`mood/${m.id}.html`, shell({
+    path: `/mood/${m.id}`, file: `mood/${m.id}.html`,
+    title, desc,
+    crumbs: [{ name: '마음으로 고르기', path: '/mood' }, { name: m.label, path: `/mood/${m.id}` }],
+    ld: [itemListLd(m.h1, [...list, ...types]), faqLdOf(faq),
+      { '@type': 'CollectionPage', name: m.h1, url: `${SITE}/mood/${m.id}`, description: m.lead, isPartOf: { '@id': SITE + '/#website' }, dateModified: '@lastmod' }],
+    body: `
+<section class="ph"><div class="wrap">
+  <p class="mood-eyebrow">${ICON('mood-' + m.id)}마음으로 고르기 · ${esc(m.label)}</p>
+  <h1>${esc(m.h1)}</h1>
+  <p>${esc(desc)}</p>
+</div></section>
+<div class="wrap"><div class="read">
+  ${answerBox('짧게 답하면', esc(shortM))}
+  <h2 class="sec">고르는 법</h2>
+  <ul class="tips">${m.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+</div></div>
+<div class="wrap">
+${grouped
+    ? ordered.map(([k, v]) => `  <h2 class="sec">${esc(k)} <small>${v.length}곳</small></h2>${grid(photoFirst(v), { cat: false })}`).join('\n')
+    : nP ? `  <h2 class="sec">지금 갈 수 있는 곳 <small>${nP}곳</small></h2>${grid(photoFirst(list))}` : ''}
+  ${nT ? `<h2 class="sec">${nP ? '이런 종류의 곳도 있습니다' : '이런 자리가 있습니다'} <small>${nT}개</small></h2>
+  <p class="muted small">특정 가게가 아니라 이런 종류의 곳을 소개한 항목입니다. 어떤 분위기인지, 처음 갈 때 무엇을 보면 되는지 적어 두었습니다.</p>
+  ${grid(types)}` : ''}
+  ${nP < 12 ? `<div class="mood-more">
+    <b>${nP ? '아직 등록된 곳이 많지 않습니다' : '혼플이 직접 확인한 가게는 아직 없습니다'}</b>
+    <p>이 마음에 맞는 곳을 알고 계시면 알려 주세요. 확인한 뒤 올립니다. 직접 운영하시는 곳이라면 호스트로 등록해 소개 글을 쓸 수 있습니다.</p>
+    <div class="actions"><a class="btn sm" href="/submit?mood=${m.id}" data-track="cta" data-track-label="mood-submit-${m.id}">아는 곳 알려 주기</a><a class="btn ghost sm" href="/host" data-track="cta" data-track-label="mood-host-${m.id}">호스트 등록</a></div>
+  </div>` : ''}
+  <p class="muted small" style="margin:18px 0 0">${MOOD_NOTE}${nP ? ` <a href="/spaces?mood=${m.id}" style="text-decoration:underline">목록에서 종류·시간까지 함께 걸어 보기</a>` : ''}</p>
+</div>
+<div class="wrap"><div class="read">${faqHtml(`${m.label}, 자주 묻는 것`, faq)}</div></div>
+<section class="wrap" style="padding-top:24px;padding-bottom:40px">
+  <h2 class="sec">다른 마음</h2>
+  <div class="chips wrapchips">${moodList.filter((x) => x.id !== m.id).map((x) => `<a class="chip" href="/mood/${x.id}">${ICON('mood-' + x.id)}${esc(x.label)}</a>`).join('')}</div>
 </section>
 `
   }));
@@ -1426,6 +1537,11 @@ write('host.html', shell({
     </div>
 
     <div class="field">
+      <label>어떤 마음에 맞는 곳인가요 <small>선택 · 여러 개 골라도 됩니다</small></label>
+      <div class="chips moodpick" data-moodpick>${moodList.map((m) => `<button type="button" class="chip" data-v="${m.id}" aria-pressed="false">${esc(m.label)}</button>`).join('')}</div>
+      <p class="help">손님이 어떤 마음으로 찾으면 좋은 공간인지 골라 주세요. 등록할 때 참고합니다.</p>
+    </div>
+    <div class="field">
       <label for="h-note">혼자 오는 손님을 위한 안내 <small>지금 적으면 인증과 함께 페이지에 올라갑니다</small></label>
       <textarea id="h-note" name="solo_note" placeholder="예: 바 좌석이 여섯 자리 있고 평일 저녁에는 대부분 혼자 오십니다. 주문은 자리에서 QR로 하시면 되고 말을 걸지 않습니다. 주말 7시 이후에는 일행 손님이 많아 혼자 오시기엔 평일이 편합니다."></textarea>
       <p class="help">혼자 온 손님이 문을 열기 전에 알고 싶은 것을 적어 주세요. 비워 두고 나중에 호스트센터에서 쓰셔도 됩니다.</p>
@@ -1593,6 +1709,11 @@ ${categories.map((c) => `        <option value="${c.id}">${esc(c.label)}</option
       <div class="seg"><input type="hidden" name="talk" value="0">
         <button type="button" class="chip" data-v="0" aria-pressed="true">조용히 있어도 됨</button><button type="button" class="chip" data-v="1">원하면 한마디</button><button type="button" class="chip" data-v="2">이야기가 중심</button>
       </div>
+    </div>
+    <div class="field" data-hide-on-fix>
+      <label>어떤 마음에 맞는 곳인가요 <small>선택 · 여러 개 골라도 됩니다</small></label>
+      <div class="chips moodpick" data-moodpick>${moodList.map((m) => `<button type="button" class="chip" data-v="${m.id}" aria-pressed="false">${esc(m.label)}</button>`).join('')}</div>
+      <p class="help">혼플은 업종보다 먼저 마음으로 곳을 나눕니다. 고르지 않아도 됩니다.</p>
     </div>
     <div class="field"><label for="f-note">어떤 곳인가요<small>분위기, 규칙, 처음 가면 알아 둘 것</small></label><textarea id="f-note" name="note" placeholder="예: 바 자리만 있고 혼자 온 손님이 대부분. 사장이 말을 걸어 주지만 조용히 있어도 됨. 일행은 따로 앉힘." required></textarea></div>
     <div class="field" data-hide-on-fix><label for="f-time">어울리는 시간<small>선택</small></label><input id="f-time" type="text" name="time" placeholder="예: 평일 저녁, 주말 낮"></div>
@@ -2199,8 +2320,8 @@ write('admin.html', shell({
 {
   /* 사이트맵 — 실제로 만든 페이지(pageLog) 가운데 검색 제외가 아닌 것. lastmod 는 본문이 바뀐 날입니다. */
   const SKIP = SITEMAP_SKIP;
-  const freqOf = (p) => (p === '/' || p === '/spaces' || p === '/board' ? 'daily' : /^\/(c|area|pick)\b/.test(p) || p === '/magazine' || p === '/guide' ? 'weekly' : /^\/(terms|privacy)$/.test(p) ? 'yearly' : 'monthly');
-  const priOf = (p) => (p === '/' ? '1.0' : p === '/spaces' ? '0.9' : /^\/(c\/|pick)/.test(p) ? '0.8' : /^\/area\/[^/]+\/[^/]+$/.test(p) ? '0.8' : /^\/area\//.test(p) || /^\/magazine\//.test(p) || p === '/magazine' || p === '/guide' || p === '/words' ? '0.7' : /^\/(place|guide)\//.test(p) ? '0.6' : /^\/(terms|privacy)$/.test(p) ? '0.2' : '0.5');
+  const freqOf = (p) => (p === '/' || p === '/spaces' || p === '/board' ? 'daily' : /^\/(c|area|pick|mood)\b/.test(p) || p === '/magazine' || p === '/guide' ? 'weekly' : /^\/(terms|privacy)$/.test(p) ? 'yearly' : 'monthly');
+  const priOf = (p) => (p === '/' ? '1.0' : p === '/spaces' ? '0.9' : /^\/(c\/|pick|mood)/.test(p) ? '0.8' : /^\/area\/[^/]+\/[^/]+$/.test(p) ? '0.8' : /^\/area\//.test(p) || /^\/magazine\//.test(p) || p === '/magazine' || p === '/guide' || p === '/words' ? '0.7' : /^\/(place|guide)\//.test(p) ? '0.6' : /^\/(terms|privacy)$/.test(p) ? '0.2' : '0.5');
   const seen = new Set();
   const urls = pageLog.filter((x) => !x.noIndex && !SKIP.has(x.path) && !seen.has(x.path) && seen.add(x.path));
   write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
@@ -2279,6 +2400,9 @@ ${areas.map((a) => `- [${a.name}](${SITE}/area/${a.slug}): ${a.items.length}곳`
 
 ## 동네×종류 비교
 ${areaCats.map((x) => `- [${x.a.name} ${CK[x.c.id].phrase}](${SITE}${x.path}): ${x.list.length}곳`).join('\n')}
+
+## 마음별 모음
+${moodList.map((m) => `- [${m.h1}](${SITE}/mood/${m.id}): ${m.countText}. ${m.lead}`).join('\n')}
 
 ## 상황별 모음
 ${pickList.map((p) => `- [${p.h1}](${SITE}/pick/${p.id}): ${p.list.length}곳. ${p.lead}`).join('\n')}

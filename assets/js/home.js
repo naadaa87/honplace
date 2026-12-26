@@ -34,8 +34,9 @@
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(drawLights, 120); });
 
   /* ── 문장으로 고르기 ─────────────────── */
+  const moods = await H.loadMoods();
   const OPTS = {
-    mood: [['quiet', '아무 말도 안 하고 싶은'], ['ambient', '사람 소리는 듣고 싶은'], ['chat', '몇 마디는 나누고 싶은']],
+    mood: moods.map((m) => [m.id, m.phrase || m.label]),   // 마음으로 고르기와 같은 여섯 가지 (data/moods.json)
     time: [['day', '낮에'], ['evening', '저녁에'], ['night', '밤늦게']],
     budget: [['0', '거의 없어요'], ['1', '1~2만 원쯤이에요'], ['2', '3만 원 넘어도 괜찮아요']]
   };
@@ -75,9 +76,8 @@
 
   function match() {
     let list = spaces.slice();
-    if (state.mood === 'quiet') list = list.filter((s) => s.talk === 0);
-    if (state.mood === 'ambient') list = list.filter((s) => s.talk <= 1 && (s.tags.some((t) => /사람|기척|손님|서서|카운터|공연|벤치|이방인|24시간/.test(t)) || s.solo >= 5));
-    if (state.mood === 'chat') list = list.filter((s) => s.talk >= 1);
+    const mood = state.mood && moods.find((m) => m.id === state.mood);
+    if (mood) list = list.filter((s) => H.moodHas(mood, s));
     if (state.time) list = list.filter((s) => s.time.includes(state.time));
     if (state.budget != null) list = list.filter((s) => s.tier <= Number(state.budget));
     return list;
@@ -89,14 +89,14 @@
       return;
     }
     list.sort((a, b) => {
-      const ta = state.mood === 'chat' ? -a.talk : state.mood === 'ambient' ? -Math.min(a.talk, 1) : a.talk;
-      const tb = state.mood === 'chat' ? -b.talk : state.mood === 'ambient' ? -Math.min(b.talk, 1) : b.talk;
+      const loud = state.mood === 'mingle' || state.mood === 'spark';   // 어울리고 싶은 날은 대화가 많은 곳부터
+      const ta = loud ? -a.talk : a.talk, tb = loud ? -b.talk : b.talk;
       return ta - tb || b.solo - a.solo || (a.name < b.name ? -1 : 1);
     });
     if (shuffle) list = list.sort(() => Math.random() - 0.5);
     const picks = list.slice(0, 4);
     const q = new URLSearchParams();
-    if (state.mood === 'quiet') q.set('talk', '0'); if (state.mood === 'chat') q.set('talk', '12');
+    if (state.mood) q.set('mood', state.mood);
     if (state.time) q.set('time', state.time);
     const filled = Object.values(state).filter((v) => v != null).length;
     out.innerHTML = `<div class="head"><h2>${filled >= 2 ? '이런 곳 어때요' : `${(OPTS.time.find((o) => o[0] === state.time) || [0, '지금'])[1]} 갈 수 있는 곳`}</h2><span>${list.length}곳 중 ${picks.length}곳</span></div>

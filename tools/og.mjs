@@ -34,7 +34,7 @@ for (const s of spaces) {
     lit: s.solo
   });
 }
-const KICK = [[/^\/c\//, '종류별로 고르기'], [/^\/area\//, '동네별로 찾기'], [/^\/pick\//, '상황별로 고르기'], [/^\/magazine\//, '혼플 매거진'], [/^\/guide\//, '혼자 하는 법'], [/^\/test\/result\//, '혼자력 테스트 결과']];
+const KICK = [[/^\/c\//, '종류별로 고르기'], [/^\/area\//, '동네별로 찾기'], [/^\/pick\//, '상황별로 고르기'], [/^\/mood\//, '마음으로 고르기'], [/^\/magazine\//, '혼플 매거진'], [/^\/guide\//, '혼자 하는 법'], [/^\/test\/result\//, '혼자력 테스트 결과']];
 const sitemap = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf-8');
 for (const m of sitemap.matchAll(/<loc>https?:\/\/[^/]+(\/[^<]*)<\/loc>/g)) {
   const p = m[1].replace(/\/$/, '');
