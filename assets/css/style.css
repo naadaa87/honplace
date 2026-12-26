@@ -1279,7 +1279,7 @@ h2.sec small { font-family: var(--sans); font-size: 13px; font-weight: 400; colo
 .moodcard:hover { text-decoration: none; border-color: var(--lamp); box-shadow: 0 2px 0 var(--lamp); }
 .moodcard svg { width: 26px; height: 26px; color: var(--honey); margin-bottom: 6px; }
 .moodcard .t { font-family: var(--serif); font-size: 18px; font-weight: 700; line-height: 1.3; }
-.moodcard .d { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
+.moodcard .d { font-size: 13.5px; color: var(--ink-2); line-height: 1.5; text-wrap: balance; }
 .moodcard .n { margin-top: 6px; font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .hero h1:has(+ .moodfirst) { margin-bottom: 22px; }
 .moodfirst { margin: 0 0 34px; }
