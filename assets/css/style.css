@@ -1195,3 +1195,80 @@ h2.sec small { font-family: var(--sans); font-size: 13px; font-weight: 400; colo
 .me-set .agree input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: var(--honey); }
 .me-set .submit { margin-top: 14px; }
 .tip-form[hidden], .tip-form [hidden], .sp-tips [hidden] { display: none !important; }
+
+/* ── 참여 장치: 예시 글 표시 · 후기 도우미 · 목록 공유 ── */
+.post .sign .sample-tag { padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; font-size: 11.5px; color: var(--ink-3); background: var(--stone); cursor: help; }
+.starters { margin: 0 0 12px; }
+.starters small { display: block; font-size: 12.5px; color: var(--ink-3); margin-bottom: 8px; }
+.listshare { display: grid; gap: 10px; padding: 16px 18px; margin: 0 0 18px; border: 1px solid var(--lamp); border-radius: 10px; background: #fffdf7; }
+.listshare p { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); }
+.listshare p b { display: block; font-family: var(--serif); font-size: 17px; color: var(--ink); margin-bottom: 2px; }
+.listshare .ls-b { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (min-width: 720px) { .listshare { grid-template-columns: 1fr auto; align-items: center; gap: 20px; } }
+.ed .today-q { margin-bottom: 20px; }
+.sp-own { display: block; margin-top: 8px; color: var(--ink-3); font-weight: 500; }
+.sp-own:hover { color: var(--honey); }
+
+/* ── 호스트 등록 페이지 ── */
+.host-hero-b { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.host-find { margin: 6px 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 10px; }
+.host-find .sec { margin-top: 0; }
+.host-find .search { margin-bottom: 0; }
+.hf-res ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.hf-res li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.hf-res li:last-child { border-bottom: 0; padding-bottom: 0; }
+.hf-res li b { display: block; font-size: 15.5px; }
+.hf-res li span { font-size: 13px; color: var(--ink-3); }
+.hf-res .hf-b { display: flex; gap: 8px; flex-wrap: wrap; }
+.hf-none { margin: 12px 0 0; font-size: 14.5px; line-height: 1.7; color: var(--ink-2); }
+.host-sample .host-box { margin-top: 0; }
+.host-sample .hb-date { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); font-weight: 600; }
+.host-steps ol { list-style: none; counter-reset: hs; margin: 0; padding: 0; display: grid; gap: 12px; }
+.host-steps li { counter-increment: hs; position: relative; padding: 16px 18px 16px 58px; border: 1px solid var(--line); border-radius: 10px; font-size: 14.5px; line-height: 1.7; color: var(--ink-2); }
+.host-steps li::before { content: counter(hs); position: absolute; left: 18px; top: 16px; width: 26px; height: 26px; border-radius: 50%; background: var(--lamp); color: var(--ink); font-weight: 700; font-size: 14px; display: grid; place-items: center; }
+.host-steps li b { display: block; font-family: var(--serif); font-size: 16.5px; color: var(--ink); margin-bottom: 2px; }
+.form details.more { border: 1px solid var(--line); border-radius: 8px; }
+.form details.more > summary { cursor: pointer; padding: 14px 16px; font-weight: 600; font-size: 15px; }
+.form details.more > summary small { font-weight: 400; color: var(--ink-3); margin-left: 6px; }
+.form details.more .more-in { display: grid; gap: 20px; padding: 6px 16px 20px; }
+
+/* ── 호스트센터: 통계 표 · 매장 안내 카드 ── */
+.hc-table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.hc-table th { text-align: left; font-size: 12.5px; font-weight: 500; color: var(--ink-3); padding: 0 0 8px; border-bottom: 1px solid var(--ink); }
+.hc-table td { padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.hc-table th:last-child, .hc-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.hc-table td.num { font-weight: 600; }
+.sc-wrap { margin-top: 18px; padding: 24px; background: var(--stone); border-radius: 10px; display: grid; place-items: center; }
+.store-card { width: 105mm; max-width: 100%; aspect-ratio: 105 / 148; box-sizing: border-box; padding: 9mm 8mm 7mm; background: #fff; border: 1px solid var(--line); border-top: 5mm solid var(--lamp); display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--ink); }
+.store-card p { margin: 0; }
+.sc-top { display: flex; align-items: center; gap: 6px; font-size: 11pt; color: var(--ink-2); letter-spacing: .02em; }
+.sc-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--lamp); }
+.sc-line { margin-top: 7mm !important; font-family: var(--serif); font-weight: 700; font-size: 21pt; line-height: 1.35; word-break: keep-all; }
+.sc-sub { margin-top: 4mm !important; font-size: 10pt; line-height: 1.6; color: var(--ink-2); }
+.sc-qr { margin-top: auto; width: 40mm; max-width: 46%; }
+.sc-qr svg { display: block; width: 100%; height: auto; }
+.sc-name { margin-top: 4mm !important; font-family: var(--serif); font-weight: 700; font-size: 12pt; }
+.sc-foot { margin-top: 2mm !important; font-size: 9.5pt; color: var(--ink-3); }
+.sc-foot b { color: var(--ink); margin-right: 4px; }
+#print-root { display: none; }
+@media print {
+  html.printing body > *:not(#print-root) { display: none !important; }
+  html.printing #print-root { display: grid; place-items: center; min-height: 100vh; }
+  html.printing .store-card { width: 105mm; max-width: none; border-color: #bbb; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { margin: 12mm; }
+}
+
+/* ── 관리자: SNS 카드 ── */
+.sns-make { display: grid; gap: 28px; }
+@media (min-width: 900px) { .sns-make { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; } }
+.sns-canvas { padding: 16px; background: var(--stone); border-radius: 10px; }
+.sns-canvas canvas { display: block; width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
+.sns-make textarea { width: 100%; min-height: 300px; font: inherit; font-size: 14.5px; line-height: 1.7; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+
+/* ── 숫자로 본 혼플 ── */
+.rp > p { font-size: 15.5px; line-height: 1.8; color: var(--ink-2); margin: 0 0 14px; }
+.rp-table { margin: 0 0 8px; }
+.rp-table td a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.rp-table th:not(:first-child) { text-align: right; }
+.rp ul { padding-left: 20px; font-size: 14.5px; line-height: 1.8; color: var(--ink-2); }
+.rp .hc-tiles { margin-bottom: 8px; }

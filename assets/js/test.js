@@ -18,6 +18,22 @@
       H.track('share', 'test-copy-' + res.dataset.testResult);
       navigator.clipboard.writeText(url).then(() => H.toast('링크를 복사했습니다')).catch(() => H.toast('복사에 실패했습니다'));
     };
+    /* 결과를 이미지 카드로 저장 (인스타그램 등에 올리기 좋은 4:5) */
+    const card = H.qs('[data-card]', res);
+    if (card && window.HCard) card.onclick = async () => {
+      card.disabled = true;
+      H.track('share', 'test-card-' + res.dataset.testResult);
+      try {
+        await HCard.make({
+          kicker: '혼자력 테스트 결과',
+          title: name,
+          sub: H.qs('.tr-sub', res)?.textContent || '',
+          body: H.qs('.tr-line', res)?.textContent || '',
+          foot: 'honplace.com/test'
+        }, `honplace-test-${res.dataset.testResult}.png`);
+      } catch { H.toast('이미지를 만들지 못했습니다'); }
+      card.disabled = false;
+    };
     /* 방금 테스트를 마친 사람이면 '내 결과' 표시 */
     try {
       const mine = localStorage.getItem('hp_test_result');

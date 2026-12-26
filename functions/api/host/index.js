@@ -1,6 +1,8 @@
 /* 호스트 등록 신청 접수
    POST /api/host
-   공간을 운영하는 사람이 신청하면 hosts 테이블에 쌓이고, 운영자가 /admin 에서 확인합니다. */
+   공간을 운영하는 사람이 신청하면 hosts 테이블에 쌓이고, 운영자가 /admin 에서 확인합니다.
+   꼭 받는 것은 공간 이름과 이메일뿐입니다. 사업자등록번호·담당자 이름·안내 글은 선택이고,
+   사업자등록번호는 적었을 때만 형식을 검사합니다. (없으면 운영자가 공식 채널로 확인) */
 import { json, bad, uid, now, clean, ipHash, tooMany } from '../_util.js';
 
 const CATS = new Set(['honsul', 'honbap', 'cafe', 'culture', 'play', 'move', 'rest', 'learn', 'social']);
@@ -31,10 +33,9 @@ export async function onRequestPost({ request, env }) {
   const soloNote = clean(b.solo_note, 1000);
 
   if (!spaceName) return bad('공간 이름을 적어 주세요');
-  if (!ownerName) return bad('담당자 이름을 적어 주세요');
   if (!validEmail(email)) return bad('회신받을 이메일 주소를 정확히 적어 주세요');
-  if (!validBizNo(bizNo)) return bad('사업자등록번호를 다시 확인해 주세요');
-  if (!soloNote) return bad('혼자 오는 손님을 위한 안내를 적어 주세요');
+  if (bizNo && !validBizNo(bizNo)) return bad('사업자등록번호를 다시 확인해 주세요. 잘 모르시면 비워 두셔도 됩니다');
+  const bizDigits = bizNo.replace(/\D/g, '');
 
   const cat = clean(b.cat, 20);
   if (cat && !CATS.has(cat)) return bad('알 수 없는 분류입니다');
@@ -44,11 +45,16 @@ export async function onRequestPost({ request, env }) {
     return bad('잠시 후 다시 시도해 주세요', 429);
   }
 
-  /* 같은 사업자번호로 이미 처리 중인 신청이 있으면 중복 접수를 막습니다 */
-  const dup = await env.DB
-    .prepare(`SELECT id, status FROM hosts WHERE biz_no = ? AND status IN ('new','reviewing','verified') LIMIT 1`)
-    .bind(bizNo.replace(/\D/g, ''))
-    .first();
+  /* 같은 사업자번호, 또는 같은 이메일·공간 이름으로 이미 처리 중인 신청이 있으면 중복 접수를 막습니다 */
+  const dup = bizDigits
+    ? await env.DB
+      .prepare(`SELECT id, status FROM hosts WHERE (biz_no = ? OR (email = ? AND space_name = ?)) AND status IN ('new','reviewing','verified') LIMIT 1`)
+      .bind(bizDigits, email, spaceName)
+      .first()
+    : await env.DB
+      .prepare(`SELECT id, status FROM hosts WHERE email = ? AND space_name = ? AND status IN ('new','reviewing','verified') LIMIT 1`)
+      .bind(email, spaceName)
+      .first();
   if (dup) {
     return bad(
       dup.status === 'verified'
@@ -70,13 +76,13 @@ export async function onRequestPost({ request, env }) {
     cat || null,
     clean(b.area, 80) || null,
     clean(b.addr, 200) || null,
-    bizNo.replace(/\D/g, ''),
+    bizDigits || null,
     ownerName,
     clean(b.phone, 30) || null,
     email,
     clean(b.link, 300) || null,
     clean(b.solo_seats, 120) || null,
-    soloNote,
+    soloNote || null,
     clean(b.message, 1000) || null,
     hash,
     now()

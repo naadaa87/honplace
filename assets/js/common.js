@@ -98,6 +98,7 @@
   let readyPromise = null;
   H.api = {
     demo: false,
+    down: false,
     async ready() {
       if (readyPromise) return readyPromise;
       readyPromise = (async () => {
@@ -105,10 +106,24 @@
           const r = await fetch('/api/health', { cache: 'no-store' });
           if (!r.ok) throw 0;
           const j = await r.json();
+          H.api.down = false;
           H.api.demo = !j.ready; return j.ready;
-        } catch { H.api.demo = true; return false; }
+        } catch {
+          /* 내 컴퓨터에서 미리 보는 중이면 체험 모드, 실제 사이트에서 응답이 없으면 '연결 끊김'으로 봅니다.
+             연결이 끊긴 상태에서 쓴 글·신청을 이 기기에만 저장하고 보낸 것처럼 보여 주지 않기 위해서입니다. */
+          const local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+          H.api.demo = local; H.api.down = !local;
+          if (!local) readyPromise = null;   // 다음 요청 때 다시 확인
+          return false;
+        }
       })();
       return readyPromise;
+    },
+    /* 쓰기 요청 앞에서 부릅니다. 서버와 연결이 끊겼으면 여기서 멈춥니다. */
+    async mustSend() {
+      const live = await this.ready();
+      if (!live && H.api.down) throw new Error('지금은 서버와 연결되지 않아 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
+      return live;
     },
     async _json(url, opt) {
       const r = await fetch(url, Object.assign({ headers: { 'Content-Type': 'application/json' } }, opt));
@@ -139,7 +154,7 @@
       return all.find((p) => p.id === id) || null;
     },
     async createPost(data) {
-      const live = await this.ready();
+      const live = await this.mustSend();
       if (live) { const j = await this._json('/api/posts', { method: 'POST', body: JSON.stringify(data) }); H.member.celebrate(j.gained, j.levelUp); return j.post; }
       const p = Object.assign({ id: H.uid(), metoo: 0, thanks: 0, going: 0, comments: 0, replies: [], created_at: new Date().toISOString() }, data);
       const local = lsGet(LS_POSTS, []); local.unshift(p); lsSet(LS_POSTS, local); return p;
@@ -157,7 +172,7 @@
     },
     reacted(id, type) { return !!lsGet(LS_REACTS, {})[id + ':' + type]; },
     async comment(id, data) {
-      const live = await this.ready();
+      const live = await this.mustSend();
       if (live) { const j = await this._json('/api/posts/' + encodeURIComponent(id) + '/comments', { method: 'POST', body: JSON.stringify(data) }); H.member.celebrate(j.gained, j.levelUp); return j.comment; }
       const c = Object.assign({ id: H.uid('c'), created_at: new Date().toISOString() }, data);
       const local = lsGet(LS_POSTS, []); const p = local.find((x) => x.id === id);
@@ -172,7 +187,7 @@
       return { ok: true };
     },
     async submitSpace(data) {
-      const live = await this.ready();
+      const live = await this.mustSend();
       if (live) { const j = await this._json('/api/submit', { method: 'POST', body: JSON.stringify(data) }); H.member.celebrate(j.gained, j.levelUp); return j; }
       const q = lsGet('hj_submissions', []); q.push(Object.assign({ created_at: new Date().toISOString() }, data)); lsSet('hj_submissions', q);
       return { ok: true, demo: true };

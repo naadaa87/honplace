@@ -101,16 +101,165 @@
         <button class="chip${tab === 'guide' ? ' on' : ''}" data-tab="guide">호스트 안내</button>
         <button class="chip${tab === 'photos' ? ' on' : ''}" data-tab="photos">사진</button>
         <button class="chip${tab === 'reviews' ? ' on' : ''}" data-tab="reviews">후기와 답글${st.posts ? ` <em>${st.posts}</em>` : ''}</button>
+        <button class="chip${tab === 'stats' ? ' on' : ''}" data-tab="stats">페이지 통계</button>
+        <button class="chip${tab === 'card' ? ' on' : ''}" data-tab="card">매장 안내 카드</button>
         <button class="chip${tab === 'help' ? ' on' : ''}" data-tab="help">잘 쓰는 법</button>
       </div>
 
-      <div data-hc-body>${tab === 'guide' ? viewGuide() : tab === 'reviews' || tab === 'photos' ? '<p class="muted small">불러오는 중…</p>' : viewHelp()}</div>
+      <div data-hc-body>${tab === 'guide' ? viewGuide() : tab === 'reviews' || tab === 'photos' || tab === 'stats' ? '<p class="muted small">불러오는 중…</p>' : tab === 'card' ? viewCard() : viewHelp()}</div>
     `;
     H.qs('[data-leave]', mainEl).onclick = () => { if (confirm('이 기기에서 호스트 키를 지우고 나갑니다. 다시 들어오려면 키가 필요합니다.')) leave(); };
     H.qsa('[data-tab]', mainEl).forEach((b) => b.onclick = () => render(b.dataset.tab));
     if (tab === 'guide') bindGuide();
     if (tab === 'reviews') loadReviews();
     if (tab === 'photos') loadPhotos();
+    if (tab === 'stats') loadStats();
+    if (tab === 'card') bindCard();
+  }
+
+  /* ── 페이지 통계 ─────────────────────── */
+  async function loadStats() {
+    const body = H.qs('[data-hc-body]', mainEl);
+    let d;
+    try { d = await call('/api/host/stats'); }
+    catch (ex) { body.innerHTML = `<div class="ad-err">${H.esc(ex.message)}</div>`; return; }
+    if (tab !== 'stats') return;
+    if (!d.ready) {
+      body.innerHTML = `<div class="notice">${H.icon('i-info')}<div>${d.reason === 'no-space'
+        ? '공간 페이지가 만들어진 뒤부터 통계가 쌓입니다. 운영자가 등록을 마치면 여기서 보실 수 있습니다.'
+        : '통계를 아직 불러올 수 없습니다. 잠시 후 다시 열어 주세요.'}</div></div>`;
+      return;
+    }
+    const n = (v) => Number(v || 0).toLocaleString('ko-KR');
+    const md = (iso) => { const [, m, dd] = String(iso).split('-'); return `${+m}.${+dd}`; };
+    const diff = d.views - d.prevViews;
+    const trend = !d.prevViews ? '앞선 30일 기록 없음' : diff === 0 ? '앞선 30일과 같음' : `앞선 30일보다 ${n(Math.abs(diff))}회 ${diff > 0 ? '많음' : '적음'}`;
+    const REF = [['search', '검색'], ['social', 'SNS'], ['campaign', '안내 카드·캠페인 링크'], ['ref', '다른 사이트'], ['direct', '주소 직접 입력·앱']];
+    const refTotal = REF.reduce((a, [k]) => a + (d.refs[k] || 0), 0);
+    body.innerHTML = `
+      <div class="hc-grid">
+        <div>
+          <h2 class="sec" style="margin-top:0">최근 ${d.days}일</h2>
+          <div class="ad-tiles hc-tiles">
+            <div class="ad-tile"><small>페이지가 열린 횟수</small><b>${n(d.views)}</b><span>${trend}</span></div>
+            <div class="ad-tile"><small>본 사람</small><b>${n(d.visitors)}</b><span>브라우저 기준</span></div>
+            <div class="ad-tile"><small>지도를 연 횟수</small><b>${n(d.map)}</b><span>네이버·구글·카카오 지도</span></div>
+            <div class="ad-tile"><small>가고 싶어요</small><b>${n(d.likes)}</b><span>최근 ${d.days}일 ${n(d.likesRecent)} · 다녀왔어요 도장 ${n(d.stamps)}</span></div>
+          </div>
+
+          <h2 class="sec">주별로 보면</h2>
+          <table class="hc-table">
+            <thead><tr><th>기간</th><th>열린 횟수</th></tr></thead>
+            <tbody>${d.weeks.map((w, i) => `<tr><td>${md(w.from)} ~ ${md(w.to)}${i === 0 ? ' <span class="muted small">이번 주</span>' : ''}</td><td class="num">${n(w.views)}</td></tr>`).join('')}</tbody>
+          </table>
+
+          <h2 class="sec">어디서 들어왔나</h2>
+          ${refTotal ? `<table class="hc-table">
+            <thead><tr><th>들어온 곳</th><th>방문</th></tr></thead>
+            <tbody>${REF.filter(([k]) => d.refs[k]).map(([k, l]) => `<tr><td>${l}</td><td class="num">${n(d.refs[k])}</td></tr>`).join('')}</tbody>
+          </table>
+          <p class="small muted">혼플 안의 다른 페이지를 거쳐 들어온 방문은 빼고, 이 공간 페이지로 바로 들어온 방문만 셉니다.</p>` : '<p class="muted small">아직 이 페이지로 바로 들어온 방문 기록이 없습니다.</p>'}
+
+          ${d.out || d.share || d.photo ? `<h2 class="sec">그 밖의 움직임</h2>
+          <table class="hc-table"><tbody>
+            ${d.out ? `<tr><td>공식 채널·외부 링크를 누른 횟수</td><td class="num">${n(d.out)}</td></tr>` : ''}
+            ${d.share ? `<tr><td>공유 버튼을 누른 횟수</td><td class="num">${n(d.share)}</td></tr>` : ''}
+            ${d.photo ? `<tr><td>사진을 크게 본 횟수</td><td class="num">${n(d.photo)}</td></tr>` : ''}
+          </tbody></table>` : ''}
+        </div>
+        <aside class="hc-aside">
+          <div class="host-not" style="margin:0">
+            <h2 class="sec">숫자 읽는 법</h2>
+            <p><b>검색 로봇은 빼고 셉니다.</b> 사람이 연 것만 세지만, 같은 사람이 여러 번 열면 여러 번으로 셉니다.</p>
+            <p><b>추적을 꺼 둔 방문자는 빠집니다.</b> 브라우저에서 ‘추적 안 함’을 켠 손님은 세지 않으므로 실제보다 조금 적게 나옵니다.</p>
+            <p><b>지도를 연 횟수가 방문에 가장 가깝습니다.</b> 가 볼 마음이 생긴 손님이 누르는 버튼입니다. 사진과 1인 좌석 안내를 채우면 이 숫자가 먼저 움직입니다.</p>
+            <p>이름이나 연락처처럼 손님을 알아볼 수 있는 정보는 모으지 않습니다.</p>
+          </div>
+        </aside>
+      </div>`;
+  }
+
+  /* ── 매장 안내 카드 ──────────────────── */
+  const CARD_LINES = ['혼자 오셔도 좋습니다', '혼자 오신 손님을 환영합니다', '한 분도 편하게 앉으세요'];
+  let cardLine = 0;
+  const cardUrl = () => `https://honplace.com/place/${encodeURIComponent(me.host.space_id)}?utm_source=qr&utm_medium=store&utm_campaign=hostcard`;
+  function qrSvg(text) {
+    if (typeof qrcode !== 'function') return '';
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    const c = q.getModuleCount(), m = 2;   // 여백 2칸
+    let path = '';
+    for (let r = 0; r < c; r++) for (let x = 0; x < c; x++) if (q.isDark(r, x)) path += `M${x + m} ${r + m}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${c + m * 2} ${c + m * 2}" shape-rendering="crispEdges" role="img" aria-label="공간 페이지로 가는 QR"><rect width="100%" height="100%" fill="#fff"/><path d="${path}" fill="#1c1c21"/></svg>`;
+  }
+  function cardHtml() {
+    const h = me.host;
+    return `<div class="store-card">
+      <div class="sc-top"><span class="sc-dot"></span><span>혼자 가기 좋은 플레이스</span></div>
+      <p class="sc-line">${H.esc(CARD_LINES[cardLine])}</p>
+      <p class="sc-sub">먼저 다녀간 분들의 이야기를 읽고,<br>이름 없이 한 줄 남기실 수 있습니다.</p>
+      <div class="sc-qr">${qrSvg(cardUrl())}</div>
+      <p class="sc-name">${H.esc(h.space_name)}</p>
+      <p class="sc-foot"><b>혼플</b> honplace.com</p>
+    </div>`;
+  }
+  function viewCard() {
+    const h = me.host;
+    if (!h.space_id) return `<div class="notice">${H.icon('i-info')}<div>공간 페이지가 만들어진 뒤에 안내 카드를 만들 수 있습니다. QR이 그 페이지로 연결되기 때문입니다.</div></div>`;
+    return `
+      <div class="hc-grid">
+        <div>
+          <h2 class="sec" style="margin-top:0">문구 고르기</h2>
+          <div class="chips wrapchips" data-card-lines>${CARD_LINES.map((t, i) => `<button type="button" class="chip${i === cardLine ? ' on' : ''}" data-line="${i}" aria-pressed="${i === cardLine}">${H.esc(t)}</button>`).join('')}</div>
+          <div class="sc-wrap" data-card-preview>${cardHtml()}</div>
+          <div class="submit" style="margin-top:18px">
+            <button type="button" class="btn lamp" data-card-print>인쇄하기</button>
+            <button type="button" class="btn ghost" data-card-qr>QR만 그림으로 저장</button>
+          </div>
+          <p class="small muted" style="margin-top:12px">인쇄 창에서 용지를 A4로 두면 엽서 크기(A6)로 한 장이 나옵니다. 프린터가 없으면 인쇄 창에서 ‘PDF로 저장’을 골라 출력소에 맡기셔도 됩니다.</p>
+        </div>
+        <aside class="hc-aside">
+          <div class="host-not" style="margin:0">
+            <h2 class="sec">어디에 두면 좋은가</h2>
+            <p><b>문 앞, 메뉴판 옆.</b> 혼자 온 손님은 들어오기 전에 가장 많이 망설입니다. 밖에서 보이는 자리가 가장 효과가 큽니다.</p>
+            <p><b>카운터나 1인석 위.</b> 자리에 앉은 손님이 QR을 찍으면 공간 페이지가 열리고, 다녀간 이야기를 이름 없이 남길 수 있습니다.</p>
+            <p><b>QR로 들어온 방문은 따로 셉니다.</b> 페이지 통계의 ‘안내 카드·캠페인 링크’에 잡힙니다.</p>
+            <p>이 카드는 광고가 아니라 안내입니다. 혼플은 이 표시에 비용을 받지 않고, 순위나 등급을 뜻하지도 않습니다.</p>
+          </div>
+        </aside>
+      </div>`;
+  }
+  function bindCard() {
+    const body = H.qs('[data-hc-body]', mainEl);
+    const prev = H.qs('[data-card-preview]', body);
+    if (!prev) return;
+    H.qs('[data-card-lines]', body).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-line]'); if (!b) return;
+      cardLine = Number(b.dataset.line) || 0;
+      H.qsa('[data-line]', body).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+      prev.innerHTML = cardHtml();
+    });
+    H.qs('[data-card-print]', body).onclick = () => {
+      let pr = document.getElementById('print-root');
+      if (!pr) { pr = document.createElement('div'); pr.id = 'print-root'; document.body.appendChild(pr); }
+      pr.innerHTML = cardHtml();
+      document.documentElement.classList.add('printing');
+      const done = () => { document.documentElement.classList.remove('printing'); pr.innerHTML = ''; window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      H.track('cta', 'host-card-print');
+      window.print();
+    };
+    H.qs('[data-card-qr]', body).onclick = () => {
+      const svg = qrSvg(cardUrl());
+      if (!svg) return H.toast('QR을 만들지 못했습니다. 새로고침 후 다시 시도해 주세요');
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = c.height = 1024;
+        const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.fillStyle = '#fff'; g.fillRect(0, 0, 1024, 1024); g.drawImage(img, 0, 0, 1024, 1024);
+        const a = document.createElement('a'); a.download = `honplace-qr-${me.host.space_id}.png`; a.href = c.toDataURL('image/png'); a.click();
+        H.track('cta', 'host-card-qr');
+      };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    };
   }
 
   /* ── 사진 ────────────────────────────── */

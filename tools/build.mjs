@@ -41,6 +41,12 @@ const TALK_S = ['조용히', '원하면 한마디', '이야기 중심'];
 const TIER = ['거의 무료', '1~2만 원', '3만 원 이상'];
 
 const placeUrl = (id) => `/place/${id}`;
+/* 숫자 표기: 실제 가게·장소(place)와 ‘이런 종류의 곳’ 소개(type)를 나눠 셉니다.
+   페이지마다 213곳·236곳이 섞여 보이지 않도록 문구는 여기 값만 씁니다. */
+const N_PLACE = spaces.filter((s) => s.kind === 'place').length;
+const N_TYPE = spaces.length - N_PLACE;
+const TIP_LV = MEM.levels.find((L) => L.lv === (MEM.tipFrom || 3)) || MEM.levels[2];
+const COUNT_TEXT = `플레이스 ${N_PLACE}곳과 유형 소개 ${N_TYPE}개`;
 const byId = Object.fromEntries(spaces.map((s) => [s.id, s]));
 
 /* ── 지역 묶기 ─────────────────────────── */
@@ -332,7 +338,7 @@ const faqLd = (bs) => {
   write('index.html', shell({
     path: '/', file: 'index.html',
     title: BRAND,
-    desc: `혼밥, 혼술, 혼영, 혼자 놀기 좋은 곳 ${spaces.filter(isPlace).length}곳을 골라 모았습니다. 서울과 전국의 혼자 가기 좋은 플레이스를 혼자 지수와 대화 온도로 골라 보세요.`,
+    desc: `혼밥, 혼술, 혼영, 혼자 놀기 좋은 곳 ${N_PLACE}곳을 골라 모았습니다. 서울과 전국의 혼자 가기 좋은 플레이스를 혼자 지수와 대화 온도로 골라 보세요.`,
     scripts: ['feed.js', 'home.js'],
     ld: [{
       '@type': 'CollectionPage',
@@ -359,7 +365,7 @@ const faqLd = (bs) => {
   <div class="lead">
     <h2>어떤 곳이<br>있나</h2>
     <p>혼자여도 눈에 띄지 않는 정도를 혼자 지수로, 말을 얼마나 하게 되는지를 대화 온도로 적어 두었습니다. 좋고 나쁨이 아니라 오늘 기분에 맞는지를 보는 표시입니다.</p>
-    <a class="more" href="/spaces">전체 ${spaces.length}곳 보기</a>
+    <a class="more" href="/spaces">플레이스 ${N_PLACE}곳 전체 보기</a>
   </div>
   <div class="toc">
 ${categories.map((c) => {
@@ -437,6 +443,11 @@ ${TEST_TYPES.map((t) => `      <a class="tt-card" href="/test/result/${t.id}"><b
     <a class="more" href="/board">더 읽기</a>
   </div>
   <div>
+    <div class="today-q" data-today-q>
+      <small>오늘의 질문</small>
+      <p data-today-q-text>${esc(prompts[dayOfYear() % prompts.length])}</p>
+      <a class="btn sm" href="/board?answer=1" data-track="cta" data-track-label="home-today-q">이 질문에 답하기</a>
+    </div>
     <div class="feed" data-home-feed><div class="sk">불러오는 중</div></div>
     <p style="margin:18px 0 0"><a class="btn lamp" href="/board">한마디 남기기</a></p>
   </div>
@@ -449,6 +460,16 @@ ${TEST_TYPES.map((t) => `      <a class="tt-card" href="/test/result/${t.id}"><b
       닉네임만으로 가입하면 혼자 다녀온 플레이스에 도장을 찍고, 입구에서 명예석까지 여섯 단계 자리를 하나씩 옮겨 앉습니다. 게시판은 지금처럼 이름 없이 그대로입니다.
     </div>
     <a class="btn lamp" href="/members" data-track="cta" data-track-label="home-members">회원 등급 보기</a>
+  </div>
+</section>
+
+<section class="wrap" style="padding-top:8px;padding-bottom:8px">
+  <div class="host-cta">
+    <div>
+      <b>공간을 운영하고 계신가요</b>
+      혼자 오는 손님을 받는 가게라면 호스트로 등록해 보세요. 1인 좌석과 편한 시간대를 직접 안내하고, 사진을 올리고, 다녀간 손님의 이야기에 답하실 수 있습니다. 등록과 이용은 무료이고 순위나 광고는 없습니다.
+    </div>
+    <a class="btn" href="/host" data-track="cta" data-track-label="home-host">호스트 등록 안내</a>
   </div>
 </section>
 
@@ -473,8 +494,8 @@ ${articles.slice(0, 5).map((a) => `    <a class="gi" href="/magazine/${a.id}"><s
   const sorted = [...spaces].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'place' ? -1 : 1) || b.solo - a.solo);
   write('spaces.html', shell({
     path: '/spaces', file: 'spaces.html',
-    title: `혼자 가기 좋은 플레이스 ${spaces.length}곳`,
-    desc: `혼술바, 혼밥 식당, 카페·서점, 영화관, 사우나까지 혼자 가기 좋은 플레이스 ${spaces.length}곳. 혼자 지수와 대화 온도, 예산과 시간대로 골라 보세요.`,
+    title: `혼자 가기 좋은 플레이스 ${N_PLACE}곳`,
+    desc: `혼술바, 혼밥 식당, 카페·서점, 영화관, 사우나까지 혼자 가기 좋은 플레이스 ${N_PLACE}곳. 혼자 지수와 대화 온도, 예산과 시간대로 골라 보세요.`,
     scripts: ['spaces.js'],
     crumbs: [{ name: '플레이스', path: '/spaces' }],
     ld: [{
@@ -488,7 +509,7 @@ ${articles.slice(0, 5).map((a) => `    <a class="gi" href="/magazine/${a.id}"><s
     body: `
 <section class="ph"><div class="wrap">
   <h1>혼자 가기 좋은 플레이스</h1>
-  <p>혼자 지수는 혼자여도 눈에 띄지 않는 정도, 대화 온도는 말을 얼마나 하게 되는지입니다. 순위가 아니라 오늘 기분에 맞는 곳을 고르기 위한 표시입니다. 지금 ${spaces.length}곳이 등록되어 있습니다.</p>
+  <p>혼자 지수는 혼자여도 눈에 띄지 않는 정도, 대화 온도는 말을 얼마나 하게 되는지입니다. 순위가 아니라 오늘 기분에 맞는 곳을 고르기 위한 표시입니다. 지금 실제로 갈 수 있는 ${COUNT_TEXT}가 등록되어 있습니다.</p>
 </div></section>
 <section><div class="wrap">
   <div class="filters" data-filters>
@@ -512,14 +533,15 @@ ${articles.slice(0, 5).map((a) => `    <a class="gi" href="/magazine/${a.id}"><s
     </div></div>
   </div>
   <div class="listbar">
-    <div class="count" data-count>${spaces.length}곳</div>
+    <div class="count" data-count>플레이스 ${N_PLACE}곳 · 유형 ${N_TYPE}개</div>
     <div class="viewsw" role="group" aria-label="보기 방식">
       <button type="button" class="on" data-view="card" aria-pressed="true">${ICON('i-grid')}사진으로</button>
       <button type="button" data-view="row" aria-pressed="false">${ICON('i-rows')}표로</button>
     </div>
   </div>
+  <div class="listshare hide" data-listshare></div>
   <div data-list>${grid(photoFirst(sorted))}</div>
-  <p class="small muted" style="margin:28px 0 8px">여기 없는 곳을 알고 있다면 <a href="/submit">알려 주세요</a>. 보내는 사람의 이름은 묻지 않습니다.</p>
+  <p class="small muted" style="margin:28px 0 8px">여기 없는 곳을 알고 있다면 <a href="/submit">알려 주세요</a>. 보내는 사람의 이름은 묻지 않습니다. 공간을 직접 운영하신다면 <a href="/host" data-track="cta" data-track-label="spaces-host">호스트 등록</a>으로 페이지를 직접 관리하실 수 있습니다.</p>
 </div></section>
 
 <section class="ed"><div class="wrap">
@@ -734,6 +756,7 @@ for (const s of spaces) {
       </div>
       <p class="sp-checked">${s.kind === 'type' ? '유형 항목이라 가게마다 다릅니다.' : s.checked ? `${ymText(s.checked)}에 확인한 정보입니다. 운영 시간과 가격은 바뀔 수 있으니 가기 전에 지도에서 한 번 확인하세요.` : '운영 시간과 규칙은 바뀔 수 있습니다. 가기 전에 지도에서 한 번 확인하세요.'}</p>
       <a class="sp-fix" href="/submit?fix=${encodeURIComponent(s.id)}" rel="nofollow">정보가 다르다면 알려 주세요</a>
+      ${s.kind === 'place' && !s.host?.verified ? `<a class="sp-fix sp-own" href="/host?space=${encodeURIComponent(s.id)}" rel="nofollow" data-host-cta data-track="cta" data-track-label="place-host-side">이 공간을 운영하시나요? 직접 관리하기</a>` : ''}
     </div>
   </aside>
   <div class="sp-main">
@@ -770,7 +793,7 @@ for (const s of spaces) {
       ${s.kind === 'place' ? `<section class="sp-tips" data-tips>
         <h2>다녀온 사람의 한 줄</h2>
         <ul class="tip-list" data-tip-list></ul>
-        <p class="muted small" data-tip-empty>아직 남은 한 줄이 없습니다. 다녀왔다면 <b>다녀왔어요</b> 도장을 찍고, <a href="/members">바 좌석 등급</a>부터 한 줄 팁을 남길 수 있어요.</p>
+        <p class="muted small" data-tip-empty>아직 남은 한 줄이 없습니다. 다녀왔다면 <b>다녀왔어요</b> 도장을 찍고, <a href="/members">${esc(TIP_LV.name)} 등급</a>부터 한 줄 팁을 남길 수 있어요.</p>
         <form class="tip-form" data-tip-form hidden>
           <label class="sr" for="tip-body">한 줄 팁</label>
           <input id="tip-body" name="body" maxlength="120" placeholder="예: 카운터 끝자리가 제일 조용해요. 평일 7시 전엔 바로 앉을 수 있었어요" autocomplete="off">
@@ -814,6 +837,15 @@ for (const s of spaces) {
   <div class="lead"><h2>혼자 다녀온<br>이야기</h2><p>여기에 혼자 다녀온 사람들이 이름 없이 남겼습니다.</p></div>
   <div>
     <div data-space-notice></div>
+    <div class="starters" data-starters>
+      <small>무엇을 쓸지 막막하면 눌러서 시작해 보세요</small>
+      <div class="chips wrapchips">
+        <button type="button" class="chip sm" data-start="앉은 자리는 ">앉은 자리</button>
+        <button type="button" class="chip sm" data-start="혼자 온 손님은 ">혼자 온 손님</button>
+        <button type="button" class="chip sm" data-start="주문은 ">주문 방법</button>
+        <button type="button" class="chip sm" data-start="다음에 갈 분께, ">다음 사람에게 한마디</button>
+      </div>
+    </div>
     <div data-space-composer></div>
     <div class="feed" data-space-feed></div>
   </div>
@@ -835,9 +867,9 @@ ${s.kind === 'place' && !s.host?.verified ? `<section class="wrap" style="paddin
   <div class="host-cta">
     <div>
       <b>이 공간을 운영하고 계신가요</b>
-      호스트로 등록하시면 사진과 안내를 직접 올리고, 운영 정보를 바로잡고, 남겨진 후기에 답하실 수 있습니다. 등록과 이용은 무료입니다.
+      호스트로 등록하시면 사진과 안내를 직접 올리고, 운영 정보를 바로잡고, 남겨진 후기에 답하실 수 있습니다. 이 페이지를 몇 명이 봤는지도 확인하실 수 있습니다. 등록과 이용은 무료입니다.
     </div>
-    <a class="btn" href="/host" data-track="cta" data-track-label="place-host">호스트 등록 안내</a>
+    <a class="btn" href="/host?space=${encodeURIComponent(s.id)}" rel="nofollow" data-track="cta" data-track-label="place-host">호스트 등록 안내</a>
   </div>
 </section>` : ''}
 `
@@ -1196,7 +1228,7 @@ write('magazine.html', shell({
   <div class="gtoc">
 ${articles.map((a) => `    <a class="gi" href="/magazine/${a.id}"><span class="l1"><span class="t">${esc(a.title)}</span><span class="lead-line"></span><span class="m">${a.minutes}분</span></span><span class="sub">${esc(a.lead)}</span></a>`).join('\n')}
   </div>
-  <p class="small muted" style="margin:28px 0">${BRAND} 매거진은 <a href="/rss.xml">RSS</a>로도 구독할 수 있습니다.</p>
+  <p class="small muted" style="margin:28px 0">${BRAND} 매거진은 <a href="/rss.xml">RSS</a>로도 구독할 수 있습니다. 등록된 플레이스를 숫자로 정리한 <a href="/report">숫자로 본 혼플</a>도 있습니다.</p>
 </div>
 `
 }));
@@ -1280,26 +1312,41 @@ write('board.html', shell({
 }));
 
 /* ── 호스트 등록 ───────────────────────── */
+/* 자주 묻는 것은 화면과 검색용 구조화 데이터가 같은 내용을 쓰도록 한곳에 둡니다 */
+const HOST_FAQ = [
+  { q: '호스트 등록은 유료인가요?', a: '아닙니다. 등록과 이용 모두 무료입니다. 광고비를 받고 순위를 올려 주는 구조가 아니기 때문에 비용을 받지 않습니다.' },
+  { q: '사업자등록번호를 꼭 적어야 하나요?', a: '신청할 때는 비워 두셔도 됩니다. 다만 그 공간을 실제로 운영하는 분인지는 확인해야 하므로, 확인 단계에서 사업자등록번호나 공식 채널(매장 인스타그램, 지도에 등록된 매장 전화 등) 가운데 편한 방법으로 확인합니다. 받은 번호는 확인에만 쓰고 사이트에 공개하지 않습니다.' },
+  { q: '등록하면 검색 순위가 올라가나요?', a: '올라가지 않습니다. 혼플은 공간에 등급이나 순위를 매기지 않습니다. 대신 혼자 오는 손님이 알아야 할 정보를 호스트가 직접 쓸 수 있습니다.' },
+  { q: '아직 혼플에 등록되지 않은 공간도 신청할 수 있나요?', a: '가능합니다. 신청 내용을 확인한 뒤 새로 등록해 드립니다.' },
+  { q: '확인에는 얼마나 걸리나요?', a: '보통 며칠 안에 적어 주신 메일로 연락드립니다.' },
+  { q: '사진은 어떻게 올리나요?', a: '인증이 끝나면 호스트센터에서 직접 올립니다. 한 공간에 여덟 장까지이고, 직접 찍었거나 사용할 권리가 있는 사진만 올려 주세요.' },
+  { q: '등록을 취소하고 싶으면요?', a: '문의 메일로 알려 주시면 호스트 정보와 수집한 연락처를 지워 드립니다.' }
+];
 write('host.html', shell({
   path: '/host', file: 'host.html',
   title: '호스트 등록 — 공간을 운영하고 계신가요',
-  desc: '혼자 오는 손님을 받는 공간이라면 호스트로 등록하세요. 혼플에 공식 안내를 올리고, 운영 정보를 직접 고치고, 혼자 다녀간 손님의 이야기에 답할 수 있습니다.',
+  desc: '혼자 오는 손님을 받는 공간이라면 호스트로 등록하세요. 공식 안내와 사진을 직접 올리고, 운영 정보를 고치고, 혼자 다녀간 손님의 이야기에 답할 수 있습니다. 등록과 이용은 무료입니다.',
   scripts: ['host.js'],
   crumbs: [{ name: '호스트 등록', path: '/host' }],
-  ld: [faqLd([{ t: 'faq', x: [
-    { q: '호스트 등록은 유료인가요?', a: '아닙니다. 등록과 이용 모두 무료입니다. 광고비를 받고 순위를 올려 주는 구조가 아니기 때문에 비용을 받지 않습니다.' },
-    { q: '사업자등록번호를 왜 받나요?', a: '그 공간을 실제로 운영하는 분인지 확인하기 위해서입니다. 확인 용도로만 쓰고 사이트에 공개하지 않습니다.' },
-    { q: '등록하면 검색 순위가 올라가나요?', a: '올라가지 않습니다. 혼플은 공간에 등급이나 순위를 매기지 않습니다. 대신 혼자 오는 손님이 알아야 할 정보를 호스트가 직접 쓸 수 있습니다.' },
-    { q: '아직 혼플에 등록되지 않은 공간도 신청할 수 있나요?', a: '가능합니다. 신청 내용을 확인한 뒤 새로 등록해 드립니다.' },
-    { q: '확인에는 얼마나 걸리나요?', a: '보통 며칠 안에 적어 주신 메일로 연락드립니다.' }
-  ] }])],
+  ld: [faqLd([{ t: 'faq', x: HOST_FAQ }])],
   body: `
 <section class="ph"><div class="wrap read">
   <h1>공간을 운영하고 계신가요</h1>
-  <p>혼자 오는 손님을 받는 공간이라면 호스트로 등록하실 수 있습니다. 등록과 이용은 무료입니다.</p>
+  <p>혼플에는 혼자 가기 좋은 플레이스 ${N_PLACE}곳의 페이지가 있습니다. 운영하시는 공간이 이미 올라와 있다면 그 페이지를 직접 관리하실 수 있고, 아직 없다면 새로 등록해 드립니다. 등록과 이용은 무료입니다.</p>
+  <div class="host-hero-b">
+    <a class="btn lamp" href="#form" data-track="cta" data-track-label="host-top-apply">신청하기</a>
+    <a class="btn ghost" href="#find">내 공간이 올라와 있는지 찾기</a>
+  </div>
 </div></section>
 
 <div class="wrap read">
+  <div class="host-find" id="find" data-host-find>
+    <h2 class="sec">내 공간 찾기</h2>
+    <p class="small muted" style="margin:0 0 12px">가게나 공간 이름을 두 글자 이상 적어 보세요. 손님에게 지금 어떻게 소개되고 있는지 먼저 확인하실 수 있습니다.</p>
+    <label class="search">${ICON('i-search')}<input type="search" data-hf-q placeholder="예: 가게 이름" aria-label="공간 이름으로 찾기" autocomplete="off"></label>
+    <div class="hf-res" data-hf-res></div>
+  </div>
+
   <div class="host-why">
     <h2 class="sec">호스트가 되면</h2>
     <div class="hw-list">
@@ -1308,28 +1355,62 @@ write('host.html', shell({
         혼자 온 손님이 가장 궁금해하는 것은 ‘혼자 가도 되는지’입니다. 1인 좌석이 몇 개인지, 혼자 와도 편한 시간대가 언제인지, 1인 메뉴가 있는지를 호스트가 직접 적어 두면 손님이 망설이지 않습니다. 이 글은 익명 후기와 구분된 자리에 <b>호스트 안내</b>로 표시됩니다.
       </div></div>
       <div class="hw"><span class="hw-n">02</span><div>
-        <b>정보를 바로잡을 수 있습니다</b>
-        운영시간이나 가격이 바뀌면 알려 주세요. 혼플의 정보는 공개 자료를 바탕으로 정리한 것이라 실제와 다를 수 있습니다. 호스트가 알려 주는 정보가 가장 정확합니다.
+        <b>사진과 인스타그램 게시물을 올립니다</b>
+        공간 사진을 여덟 장까지 직접 올리고, 매장 인스타그램에 올린 게시물을 페이지에 불러올 수 있습니다. 좌석과 조명이 보이는 사진 한 장이 긴 설명보다 빨리 전달됩니다.
       </div></div>
       <div class="hw"><span class="hw-n">03</span><div>
-        <b>손님의 이야기에 답할 수 있습니다</b>
-        혼자 다녀간 분들이 공간 페이지에 이름 없이 후기를 남깁니다. 인증된 호스트는 그 글에 답을 달 수 있습니다. 답글에는 호스트 표시가 붙습니다.
+        <b>정보를 바로잡을 수 있습니다</b>
+        혼플의 정보는 공개 자료를 바탕으로 정리한 것이라 실제와 다를 수 있습니다. 운영 시간이나 가격이 바뀌면 호스트가 알려 주는 내용이 가장 정확합니다.
       </div></div>
       <div class="hw"><span class="hw-n">04</span><div>
-        <b>인증 표시가 붙습니다</b>
-        공간 페이지에 ‘호스트 확인’ 표시가 들어갑니다. 운영자가 직접 확인한 공간이라는 뜻입니다.
+        <b>손님의 이야기에 답할 수 있습니다</b>
+        혼자 다녀간 분들이 공간 페이지에 이름 없이 후기를 남깁니다. 인증된 호스트는 그 글에 답을 달 수 있고, 답글에는 호스트 표시가 붙습니다.
+      </div></div>
+      <div class="hw"><span class="hw-n">05</span><div>
+        <b>내 페이지를 얼마나 봤는지 확인합니다</b>
+        최근 30일 동안 페이지가 열린 횟수, 지도를 눌러 본 횟수, ‘가고 싶어요’에 담긴 수를 호스트센터에서 볼 수 있습니다.
+      </div></div>
+      <div class="hw"><span class="hw-n">06</span><div>
+        <b>매장에 둘 안내 카드를 인쇄합니다</b>
+        ‘혼자 오셔도 좋습니다’ 문구와 공간 페이지로 연결되는 QR이 들어간 카드를 호스트센터에서 바로 인쇄할 수 있습니다. 문 앞이나 계산대에 두면 혼자 온 손님이 들어오기 쉬워집니다. 공간 페이지에는 <b>호스트 확인</b> 표시가 붙습니다.
       </div></div>
     </div>
   </div>
 
+  <div class="host-sample">
+    <h2 class="sec">공간 페이지에는 이렇게 들어갑니다</h2>
+    <div class="host-box">
+      <div class="hb-head">
+        <span class="hb-badge">${ICON('i-check')}호스트 안내</span>
+        <span class="hb-date">예시</span>
+      </div>
+      <h2 style="margin:0 0 10px">운영자가 직접 쓴 안내</h2>
+      <dl>
+        <dt>1인 좌석</dt><dd>카운터 6석, 창가 1인석 2자리</dd>
+        <dt>운영 시간</dt><dd>평일 17:00~24:00, 일요일 쉼</dd>
+      </dl>
+      <p>평일 저녁에는 손님 대부분이 혼자 오십니다. 주문은 자리에서 QR로 하시면 되고, 먼저 말을 걸지 않습니다. 주말 7시 이후에는 일행 손님이 많아 혼자 오시기엔 평일이 편합니다.</p>
+      <div class="hb-foot">화면을 보여 드리기 위한 예시이며 실제 공간이 아닙니다.</div>
+    </div>
+  </div>
+
+  <div class="host-steps">
+    <h2 class="sec">신청부터 호스트센터까지</h2>
+    <ol>
+      <li><b>신청서를 보냅니다</b>공간 이름과 회신받을 이메일만 있으면 됩니다. 3분이면 끝납니다.</li>
+      <li><b>운영자가 확인합니다</b>실제로 운영하시는 분인지 확인한 뒤, 적어 주신 메일로 호스트 키를 보내 드립니다.</li>
+      <li><b>호스트센터에서 직접 관리합니다</b>키로 들어와 안내와 사진을 올리고, 후기에 답하고, 안내 카드를 인쇄합니다.</li>
+    </ol>
+  </div>
+
   <div class="host-not">
-    <h2 class="sec">미리 말씀드립니다</h2>
-    <p>혼플은 공간에 <b>등급이나 순위를 매기지 않습니다.</b> 호스트로 등록해도 목록에서 위로 올라가지 않고, 광고비를 받고 노출을 올려 주는 자리도 없습니다. 혼자 지수와 대화 온도는 좋고 나쁨이 아니라 오늘 기분에 맞는 곳을 고르기 위한 표시이고, 이 기준은 호스트 등록 여부와 상관없이 같게 적용합니다.</p>
-    <p>호스트가 쓴 글은 <b>광고가 아니라 안내여야 합니다.</b> ‘맛있습니다’ ‘최고입니다’ 같은 홍보 문구보다, 혼자 온 손님이 문을 열기 전에 알고 싶은 사실을 적어 주세요. 그편이 실제로 손님을 데려옵니다.</p>
+    <h2 class="sec">한 가지는 미리 말씀드립니다</h2>
+    <p>혼플은 공간에 <b>등급이나 순위를 매기지 않습니다.</b> 호스트로 등록해도 목록에서 위로 올라가지 않고, 광고비를 받고 노출을 올려 주는 자리도 없습니다. 혼자 지수와 대화 온도는 호스트 등록 여부와 상관없이 같은 기준으로 적습니다.</p>
+    <p>그래서 호스트가 쓰는 글은 <b>광고가 아니라 안내</b>였으면 합니다. ‘맛있습니다’ 같은 홍보 문구보다, 혼자 온 손님이 문을 열기 전에 알고 싶은 사실을 적어 주세요. 그편이 실제로 손님을 데려옵니다.</p>
   </div>
 
   <h2 class="sec" id="form">신청하기</h2>
-  <p class="small muted" style="margin:0 0 18px">적어 주신 연락처는 확인과 회신에만 쓰고 사이트에 공개하지 않습니다. 자세한 내용은 <a href="/privacy">개인정보처리방침</a>을 봐 주세요.</p>
+  <p class="small muted" style="margin:0 0 18px">꼭 적어야 하는 것은 공간 이름과 이메일 두 가지입니다. 적어 주신 연락처는 확인과 회신에만 쓰고 사이트에 공개하지 않습니다. 자세한 내용은 <a href="/privacy">개인정보처리방침</a>을 봐 주세요.</p>
 
   <form class="form" data-host-form>
     <div class="field">
@@ -1339,72 +1420,77 @@ write('host.html', shell({
       <input type="hidden" name="space_id" value="">
     </div>
 
-    <div class="grid2">
-      <div class="field">
-        <label for="h-cat">종류</label>
-        <select id="h-cat" name="cat">
-          <option value="">고르지 않음</option>
-${categories.map((c) => `          <option value="${c.id}">${esc(c.label)}</option>`).join('\n')}
-        </select>
-      </div>
-      <div class="field">
-        <label for="h-area">동네 <small>시·구·동</small></label>
-        <input id="h-area" type="text" name="area" placeholder="예: 서울 마포구 연남동">
-      </div>
+    <div class="field">
+      <label for="h-email">이메일 <span class="req">필수</span></label>
+      <input id="h-email" type="email" name="email" placeholder="확인 결과와 호스트 키를 받을 주소" required>
     </div>
 
     <div class="field">
-      <label for="h-addr">주소</label>
-      <input id="h-addr" type="text" name="addr" placeholder="도로명 주소">
+      <label for="h-note">혼자 오는 손님을 위한 안내 <small>지금 적으면 인증과 함께 페이지에 올라갑니다</small></label>
+      <textarea id="h-note" name="solo_note" placeholder="예: 바 좌석이 여섯 자리 있고 평일 저녁에는 대부분 혼자 오십니다. 주문은 자리에서 QR로 하시면 되고 말을 걸지 않습니다. 주말 7시 이후에는 일행 손님이 많아 혼자 오시기엔 평일이 편합니다."></textarea>
+      <p class="help">혼자 온 손님이 문을 열기 전에 알고 싶은 것을 적어 주세요. 비워 두고 나중에 호스트센터에서 쓰셔도 됩니다.</p>
     </div>
 
-    <div class="field">
-      <label for="h-biz">사업자등록번호 <span class="req">필수</span></label>
-      <input id="h-biz" type="text" name="biz_no" inputmode="numeric" placeholder="000-00-00000" required>
-      <p class="help">실제 운영자인지 확인하는 용도로만 씁니다. 사이트에 공개하지 않습니다.</p>
-    </div>
+    <details class="more">
+      <summary>더 적어 주시면 확인이 빨라집니다 <small>선택</small></summary>
+      <div class="more-in">
+        <div class="field">
+          <label for="h-biz">사업자등록번호 <small>선택</small></label>
+          <input id="h-biz" type="text" name="biz_no" inputmode="numeric" placeholder="000-00-00000">
+          <p class="help">실제 운영자인지 확인하는 용도로만 씁니다. 적지 않으시면 매장 인스타그램이나 매장 전화 등 다른 방법으로 확인합니다.</p>
+        </div>
 
-    <div class="grid2">
-      <div class="field">
-        <label for="h-owner">담당자 이름 <span class="req">필수</span></label>
-        <input id="h-owner" type="text" name="owner_name" placeholder="연락받으실 분" required>
+        <div class="grid2">
+          <div class="field">
+            <label for="h-owner">담당자 이름 <small>선택</small></label>
+            <input id="h-owner" type="text" name="owner_name" placeholder="연락받으실 분">
+          </div>
+          <div class="field">
+            <label for="h-phone">연락처 <small>선택</small></label>
+            <input id="h-phone" type="text" name="phone" inputmode="tel" placeholder="전화번호">
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label for="h-cat">종류</label>
+            <select id="h-cat" name="cat">
+              <option value="">고르지 않음</option>
+${categories.map((c) => `              <option value="${c.id}">${esc(c.label)}</option>`).join('\n')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="h-area">동네 <small>시·구·동</small></label>
+            <input id="h-area" type="text" name="area" placeholder="예: 서울 마포구 연남동">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="h-addr">주소</label>
+          <input id="h-addr" type="text" name="addr" placeholder="도로명 주소">
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label for="h-link">홈페이지·SNS</label>
+            <input id="h-link" type="text" name="link" placeholder="인스타그램 주소 등">
+          </div>
+          <div class="field">
+            <label for="h-seats">1인 좌석</label>
+            <input id="h-seats" type="text" name="solo_seats" placeholder="예: 카운터 6석, 창가 1인석 2자리">
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="h-msg">하고 싶은 말</label>
+          <textarea id="h-msg" name="message" placeholder="고쳤으면 하는 정보, 궁금한 점 등"></textarea>
+        </div>
       </div>
-      <div class="field">
-        <label for="h-email">이메일 <span class="req">필수</span></label>
-        <input id="h-email" type="email" name="email" placeholder="회신받을 주소" required>
-      </div>
-    </div>
-
-    <div class="grid2">
-      <div class="field">
-        <label for="h-phone">연락처 <small>선택</small></label>
-        <input id="h-phone" type="text" name="phone" inputmode="tel" placeholder="전화번호">
-      </div>
-      <div class="field">
-        <label for="h-link">홈페이지·SNS <small>선택</small></label>
-        <input id="h-link" type="text" name="link" placeholder="인스타그램 주소 등">
-      </div>
-    </div>
-
-    <div class="field">
-      <label for="h-seats">1인 좌석 <small>선택</small></label>
-      <input id="h-seats" type="text" name="solo_seats" placeholder="예: 카운터 6석, 창가 1인석 2자리">
-    </div>
-
-    <div class="field">
-      <label for="h-note">혼자 오는 손님을 위한 안내 <span class="req">필수</span></label>
-      <textarea id="h-note" name="solo_note" required placeholder="예: 바 좌석이 여섯 자리 있고 평일 저녁에는 대부분 혼자 오십니다. 주문은 자리에서 QR로 하시면 되고 말을 걸지 않습니다. 주말 7시 이후에는 일행 손님이 많아 혼자 오시기엔 평일이 편합니다."></textarea>
-      <p class="help">혼자 온 손님이 문을 열기 전에 알고 싶은 것을 적어 주세요. 이 내용이 공간 페이지의 호스트 안내로 들어갑니다.</p>
-    </div>
-
-    <div class="field">
-      <label for="h-msg">하고 싶은 말 <small>선택</small></label>
-      <textarea id="h-msg" name="message" placeholder="고쳤으면 하는 정보, 궁금한 점 등"></textarea>
-    </div>
+    </details>
 
     <label class="agree">
       <input type="checkbox" data-agree required>
-      <span>개인정보 수집·이용에 동의합니다. 담당자 이름·연락처·사업자등록번호를 호스트 확인과 회신 목적으로 수집하며, 확인 완료 또는 철회 시까지 보관합니다. 동의를 거부하실 수 있으나 그 경우 호스트 등록이 어렵습니다. <a href="/privacy" target="_blank" rel="noopener">자세히</a></span>
+      <span>개인정보 수집·이용에 동의합니다. 이메일과, 적어 주신 경우 담당자 이름·연락처·사업자등록번호를 호스트 확인과 회신 목적으로 수집하며, 인증 해지 또는 삭제 요청 시까지 보관합니다. 동의를 거부하실 수 있으나 그 경우 호스트 등록이 어렵습니다. <a href="/privacy" target="_blank" rel="noopener">자세히</a></span>
     </label>
 
     <div class="submit">
@@ -1423,12 +1509,7 @@ ${categories.map((c) => `          <option value="${c.id}">${esc(c.label)}</opti
 
   <h2 class="sec">자주 묻는 것</h2>
   <div class="faq">
-    <details><summary>호스트 등록은 유료인가요?</summary><p>아닙니다. 등록과 이용 모두 무료입니다. 광고비를 받고 순위를 올려 주는 구조가 아니기 때문에 비용을 받지 않습니다.</p></details>
-    <details><summary>사업자등록번호를 왜 받나요?</summary><p>그 공간을 실제로 운영하는 분인지 확인하기 위해서입니다. 확인 용도로만 쓰고 사이트에 공개하지 않습니다.</p></details>
-    <details><summary>등록하면 검색 순위가 올라가나요?</summary><p>올라가지 않습니다. 혼플은 공간에 등급이나 순위를 매기지 않습니다. 대신 혼자 오는 손님이 알아야 할 정보를 호스트가 직접 쓸 수 있습니다.</p></details>
-    <details><summary>아직 혼플에 등록되지 않은 공간도 신청할 수 있나요?</summary><p>가능합니다. 신청 내용을 확인한 뒤 새로 등록해 드립니다.</p></details>
-    <details><summary>확인에는 얼마나 걸리나요?</summary><p>보통 며칠 안에 적어 주신 메일로 연락드립니다.</p></details>
-    <details><summary>등록을 취소하고 싶으면요?</summary><p>문의 메일로 알려 주시면 호스트 정보와 수집한 연락처를 지워 드립니다.</p></details>
+${HOST_FAQ.map((f) => `    <details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('\n')}
   </div>
 
   <div class="host-cta" style="margin-top:28px">
@@ -1449,7 +1530,7 @@ write('host/center.html', shell({
   path: '/host/center', file: 'host/center.html',
   title: '호스트센터',
   desc: '인증된 호스트가 공간 안내를 고치고 손님의 후기에 답하는 곳입니다.',
-  scripts: ['upload.js', 'hostcenter.js'],
+  scripts: ['upload.js', 'qrcode.js', 'hostcenter.js'],
   noIndex: true,
   crumbs: [{ name: '호스트 등록', path: '/host' }, { name: '호스트센터', path: '/host/center' }],
   body: `
@@ -1551,7 +1632,7 @@ write('about.html', shell({
   <article class="read">
     <h1>혼자 가기 좋은 플레이스.</h1>
     <p>혼플은 ‘혼자 가기 좋은 플레이스’를 줄인 말입니다. 국밥집 카운터, 도서관 창가, 밤의 한강 계단, 서서 마시는 술집, 그리고 낯선 사람과 몇 마디 나누게 되는 혼술바까지. 혼자 들어가도 어색하지 않은 곳들을 모아 두고, 각 곳이 어떤 분위기인지 적어 둡니다.</p>
-    <p>지금 ${spaces.length}곳이 등록되어 있고, 계속 늘려 가고 있습니다.</p>
+    <p>지금 직접 찾아갈 수 있는 ${COUNT_TEXT}가 등록되어 있고, 계속 늘려 가고 있습니다. 유형 소개는 특정 가게가 아니라 ‘동네 목욕탕’처럼 어느 동네에나 있는 곳을 묶어 설명한 항목입니다.</p>
 
     <h2 id="what">무엇을 하는가</h2>
     <ul>
@@ -1593,11 +1674,98 @@ write('about.html', shell({
     <h2 id="info">플레이스 정보에 대하여</h2>
     <p>플레이스 정보는 공개 자료와 방문자 제보를 바탕으로 합니다. 운영 시간, 가격, 입장 규칙은 자주 바뀌니 방문 전 확인이 필요합니다. 틀린 정보를 발견하면 각 페이지의 ‘정보 수정 제안’으로 알려 주세요. 이름은 묻지 않습니다.</p>
 
+    <p>등록된 곳을 종류·동네·혼자 지수별로 세어 본 자료는 <a href="/report">숫자로 본 혼플</a>에 모아 두었습니다.</p>
+
     <div class="form"><div class="submit"><a class="btn" href="/spaces">플레이스 찾기</a><a class="btn ghost" href="/submit">혼자 가기 좋은 곳 알려 주기</a></div></div>
   </article>
 </div>
 `
 }));
+
+/* ── 숫자로 본 혼플 (data/spaces.json 을 그대로 센 페이지) ───
+   숫자는 빌드할 때마다 다시 세므로 플레이스를 더하면 저절로 바뀝니다.
+   혼플이 고른 곳만 센 것이라 전체 시장의 통계처럼 읽히지 않게 본문에서 분명히 밝힙니다. */
+{
+  const P = spaces.filter(isPlace);
+  const pct = (n, d = P.length) => { const v = Math.round((n / d) * 100); return n > 0 && v === 0 ? '1% 미만' : `${v}%`; };
+  const rt = (head, rows) => `<table class="hc-table rp-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="num"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const byCat = categories.map((c) => ({ c, n: P.filter((s) => s.cat === c.id).length })).sort((a, b) => b.n - a.n);
+  const byArea = areas.map((a) => ({ a, n: a.items.filter(isPlace).length })).filter((x) => x.n).sort((x, y) => y.n - x.n);
+  const seoulN = P.filter((s) => s.area.startsWith('서울')).length;
+  const solo = [5, 4, 3, 2, 1].map((v) => ({ v, n: P.filter((s) => s.solo === v).length }));
+  const talk = [0, 1, 2].map((v) => ({ v, n: P.filter((s) => s.talk === v).length }));
+  const tier = [0, 1, 2].map((v) => ({ v, n: P.filter((s) => s.tier === v).length }));
+  const time = Object.keys(TIME).map((k) => ({ k, n: P.filter((s) => (s.time || []).includes(k)).length }));
+  const quietTop = categories.map((c) => { const l = P.filter((s) => s.cat === c.id); return { c, n: l.length, q: l.filter((s) => s.talk === 0).length }; }).filter((x) => x.n >= 5).sort((a, b) => b.q / b.n - a.q / a.n);
+  const checked = P.map((s) => s.checked).filter(Boolean).sort();
+  const hi = solo.filter((x) => x.v >= 4).reduce((a, x) => a + x.n, 0);
+  const SOLO_T = { 5: '아무도 보지 않는다', 4: '혼자가 자연스럽다', 3: '혼자도 괜찮다', 2: '조금 눈에 띈다', 1: '눈에 띈다' };
+
+  write('report.html', shell({
+    path: '/report', file: 'report.html',
+    title: `숫자로 본 혼플 — 혼자 가기 좋은 플레이스 ${N_PLACE}곳`,
+    desc: `혼플에 등록된 혼자 가기 좋은 플레이스 ${N_PLACE}곳을 종류, 동네, 혼자 지수, 대화 온도, 비용, 시간대로 세어 본 자료입니다.`,
+    crumbs: [{ name: '소개', path: '/about' }, { name: '숫자로 본 혼플', path: '/report' }],
+    ogType: 'article',
+    ld: [{ '@type': 'Dataset', name: `혼자 가기 좋은 플레이스 ${N_PLACE}곳 분류 통계`, description: `혼플에 등록된 플레이스를 종류·동네·혼자 지수·대화 온도·비용·시간대로 센 자료`, url: SITE + '/report', creator: { '@type': 'Organization', name: BRAND, url: SITE }, dateModified: '@lastmod', license: SITE + '/terms' }],
+    body: `
+<section class="ph"><div class="wrap read">
+  <h1>숫자로 본 혼플</h1>
+  <p>혼플에 올라와 있는 플레이스 ${N_PLACE}곳을 여러 기준으로 세어 보았습니다. 플레이스가 늘거나 정보가 바뀌면 이 숫자도 함께 바뀝니다.</p>
+</div></section>
+
+<div class="wrap read rp">
+  <div class="host-not" style="margin-top:0">
+    <h2 class="sec">먼저 읽어 주세요</h2>
+    <p>이 숫자는 <b>혼플이 골라 등록한 곳</b>을 센 것입니다. 전국의 식당이나 술집 전체를 조사한 통계가 아니므로, ‘혼자 가기 좋은 곳으로 소개된 곳들은 이런 모습이다’ 정도로 읽어 주세요. 특정 가게가 아닌 유형 소개 ${N_TYPE}개는 세지 않았습니다.</p>
+  </div>
+
+  <h2 class="sec">한눈에</h2>
+  <div class="ad-tiles hc-tiles">
+    <div class="ad-tile"><small>플레이스</small><b>${N_PLACE}</b><span>직접 찾아갈 수 있는 곳</span></div>
+    <div class="ad-tile"><small>혼자 지수 4점 이상</small><b>${pct(hi)}</b><span>${hi}곳</span></div>
+    <div class="ad-tile"><small>말하지 않아도 되는 곳</small><b>${pct(talk[0].n)}</b><span>${talk[0].n}곳</span></div>
+    <div class="ad-tile"><small>서울 밖</small><b>${pct(P.length - seoulN)}</b><span>${P.length - seoulN}곳</span></div>
+  </div>
+
+  <h2 class="sec">무엇을 하러 가는 곳인가</h2>
+  <p>가장 많은 것은 ${esc(byCat[0].c.label)}(${byCat[0].n}곳)이고, ${esc(byCat[1].c.label)}(${byCat[1].n}곳)과 ${esc(byCat[2].c.label)}(${byCat[2].n}곳)이 뒤를 잇습니다. 세 분류를 합치면 전체의 ${pct(byCat[0].n + byCat[1].n + byCat[2].n)}입니다.</p>
+  ${rt(['종류', '곳', '비중'], byCat.map((x) => [`<a href="/c/${x.c.id}">${esc(x.c.label)}</a>`, x.n, pct(x.n)]))}
+
+  <h2 class="sec">어느 동네에 많은가</h2>
+  <p>서울이 ${seoulN}곳(${pct(seoulN)})으로 대부분이고, 나머지 ${P.length - seoulN}곳은 부산·대구·제주 등 다른 지역입니다. 여러 지점이 있는 곳은 해당하는 동네마다 한 번씩 세었습니다.</p>
+  ${rt(['동네', '곳'], byArea.map((x) => [`<a href="/area/${x.a.slug}">${esc(x.a.name)}</a>`, x.n]))}
+
+  <h2 class="sec">혼자여도 눈에 띄지 않는 정도</h2>
+  <p>혼자 지수는 혼자 앉아 있어도 눈에 띄지 않는 정도를 1~5로 적은 표시입니다. 좋고 나쁨이 아니라 그날 기분에 맞는 곳을 고르기 위한 것입니다.</p>
+  ${rt(['혼자 지수', '곳', '비중'], solo.filter((x) => x.n).map((x) => [`${x.v}점 <span class="muted small">${SOLO_T[x.v]}</span>`, x.n, pct(x.n)]))}
+
+  <h2 class="sec">말을 얼마나 하게 되는가</h2>
+  <p>${pct(talk[0].n)}는 한마디도 하지 않아도 되는 곳입니다. 처음 본 사람과 이야기하는 것이 중심인 곳은 ${talk[2].n}곳(${pct(talk[2].n)})입니다.</p>
+  ${rt(['대화 온도', '곳', '비중'], talk.map((x) => [TALK[x.v], x.n, pct(x.n)]))}
+  ${quietTop.length ? `<p>종류별로 보면 ‘조용히 있어도 됨’의 비중이 가장 높은 것은 ${esc(quietTop[0].c.label)}(${pct(quietTop[0].q, quietTop[0].n)})이고, 가장 낮은 것은 ${esc(quietTop[quietTop.length - 1].c.label)}(${pct(quietTop[quietTop.length - 1].q, quietTop[quietTop.length - 1].n)})입니다.</p>
+  ${rt(['종류', '조용히 있어도 되는 곳', '비중'], quietTop.map((x) => [esc(x.c.label), `${x.q} / ${x.n}`, pct(x.q, x.n)]))}` : ''}
+
+  <h2 class="sec">얼마나 드는가</h2>
+  ${rt(['한 번에 드는 돈', '곳', '비중'], tier.map((x) => [TIER[x.v], x.n, pct(x.n)]))}
+
+  <h2 class="sec">언제 가기 좋은가</h2>
+  <p>한 곳이 여러 시간대에 걸쳐 있을 수 있어 합계는 ${N_PLACE}곳을 넘습니다.</p>
+  ${rt(['시간대', '곳', '비중'], time.map((x) => [TIME[x.k], x.n, pct(x.n)]))}
+
+  <h2 class="sec">이 자료에 대하여</h2>
+  <ul>
+    <li>대상: 혼플에 등록된 플레이스 ${N_PLACE}곳 (유형 소개 ${N_TYPE}개 제외)</li>
+    <li>기준일: ${TODAY}${checked.length ? ` · 정보 확인 시기 ${ymText(checked[0])} ~ ${ymText(checked[checked.length - 1])} (확인 월을 적어 둔 ${checked.length}곳 기준)` : ''}</li>
+    <li>혼자 지수와 대화 온도는 공개 자료와 방문자 제보를 바탕으로 혼플이 적은 표시이며, 가게의 등급이나 순위가 아닙니다.</li>
+    <li>인용하실 때는 ‘혼플(honplace.com)’로 출처를 적어 주세요. 원자료는 <a href="/llms-full.txt">전체 목록</a>에서 볼 수 있습니다.</li>
+  </ul>
+
+  <div class="form" style="margin:28px 0 40px"><div class="submit"><a class="btn" href="/spaces">플레이스 찾기</a><a class="btn ghost" href="/about">혼플 소개</a></div></div>
+</div>
+`
+  }));
+}
 
 write('terms.html', shell({
   path: '/terms', file: 'terms.html', title: '이용약관', desc: `혼플 이용약관 — 서비스의 범위, 플레이스 정보의 성격, 익명 게시물에 관한 규칙과 이용자의 책임을 정리했습니다.`,
@@ -1690,8 +1858,8 @@ write('privacy.html', shell({
   <table class="pv-table">
     <thead><tr><th>구분</th><th>항목</th><th>목적</th><th>보유 기간</th></tr></thead>
     <tbody>
-      <tr><td>필수</td><td>담당자 이름, 이메일, 사업자등록번호</td><td>호스트 자격 확인, 심사 결과 회신</td><td>인증 해지 또는 삭제 요청 시까지</td></tr>
-      <tr><td>선택</td><td>전화번호, 홈페이지·SNS 주소</td><td>확인 과정의 연락</td><td>인증 해지 또는 삭제 요청 시까지</td></tr>
+      <tr><td>필수</td><td>이메일</td><td>호스트 자격 확인, 심사 결과 회신</td><td>인증 해지 또는 삭제 요청 시까지</td></tr>
+      <tr><td>선택</td><td>담당자 이름, 사업자등록번호, 전화번호, 홈페이지·SNS 주소</td><td>호스트 자격 확인, 확인 과정의 연락</td><td>인증 해지 또는 삭제 요청 시까지</td></tr>
       <tr><td>자동</td><td>접속 IP의 해시값</td><td>중복·악용 신청 방지</td><td>수집 시점부터 최대 6개월</td></tr>
     </tbody>
   </table>
@@ -1974,7 +2142,7 @@ ${q.a.map((a, j) => `        <label><input type="radio" name="q${i}" value="${j}
       path: resultUrl(t), file: `test/result/${t.id}.html`,
       title: `혼자력 테스트 결과 — ${t.name}, ${t.sub}`,
       desc: t.line,
-      scripts: ['test.js'],
+      scripts: ['card.js', 'test.js'],
       ogType: 'article',
       crumbs: [{ name: '혼자력 테스트', path: '/test' }, { name: t.name, path: resultUrl(t) }],
       head: `<meta name="keywords" content="혼자력 테스트 ${esc(t.name)}, ${esc(t.sub)}, 혼자 가기 좋은 곳, 혼자 성향">`,
@@ -1987,6 +2155,7 @@ ${q.a.map((a, j) => `        <label><input type="radio" name="q${i}" value="${j}
     <p class="tr-line">${esc(t.line)}</p>
     <div class="tr-share">
       <button class="btn sm" data-share>결과 공유</button>
+      <button class="btn ghost sm" data-card data-avoid="${esc(t.avoid)}">이미지로 저장</button>
       <button class="btn ghost sm" data-copy>링크 복사</button>
       <a class="btn ghost sm" href="/test">다시 하기</a>
     </div>
@@ -2016,7 +2185,7 @@ ${q.a.map((a, j) => `        <label><input type="radio" name="q${i}" value="${j}
 /* 관리자 */
 write('admin.html', shell({
   path: '/admin', file: 'admin.html', title: '관리자', desc: '혼플 운영 관리 화면입니다. 검색에 노출되지 않습니다.', noIndex: true, noTab: true,
-  scripts: ['upload.js', 'admin-kpi.js', 'admin-photos.js', 'admin.js'],
+  scripts: ['upload.js', 'card.js', 'admin-kpi.js', 'admin-photos.js', 'admin-sns.js', 'admin.js'],
   body: `
 <div class="wrap admin" data-admin>
   <div class="sk">불러오는 중</div>

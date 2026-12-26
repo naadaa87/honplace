@@ -20,6 +20,8 @@ async function asset(env, request, path) {
   return data;
 }
 export const rules = (env, request) => asset(env, request, '/data/members.json');
+/* 한 줄 팁을 남길 수 있는 가장 낮은 등급. 규칙 파일을 못 읽으면 예전 기준(3단계)으로 둡니다. */
+export const tipFrom = async (env, request) => { try { return (await rules(env, request)).tipFrom || 3; } catch { return 3; } };
 export async function spaceMap(env, request) {
   const d = await asset(env, request, '/data/spaces.json');
   if (!d._map) d._map = Object.fromEntries((d.spaces || []).map((s) => [s.id, s]));

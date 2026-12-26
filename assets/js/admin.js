@@ -50,6 +50,7 @@
     ['hosts', '호스트'],
     ['places', '플레이스'],
     ['photos', '사진'],
+    ['sns', 'SNS 카드'],
     ['search', '검색 노출'],
     ['help', '도움말']
   ];
@@ -338,16 +339,16 @@
           <span class="ad-status s-${h.status === 'verified' ? 'ok' : h.status === 'rejected' ? 'no' : 'new'}">${HST[h.status] || h.status}</span>
         </div>
         <dl class="ad-dl">
-          <dt>담당자</dt><dd>${H.esc(h.owner_name)}</dd>
+          <dt>담당자</dt><dd>${h.owner_name ? H.esc(h.owner_name) : '<span class="muted">적지 않음</span>'}</dd>
           <dt>이메일</dt><dd><a href="mailto:${H.esc(h.email)}">${H.esc(h.email)}</a></dd>
           ${h.phone ? `<dt>연락처</dt><dd>${H.esc(h.phone)}</dd>` : ''}
-          <dt>사업자번호</dt><dd>${H.esc(biz(h.biz_no))}</dd>
+          <dt>사업자번호</dt><dd>${h.biz_no ? H.esc(biz(h.biz_no)) : '<span class="muted">적지 않음 — 매장 인스타그램·매장 전화 등 공식 채널로 운영자인지 확인해 주세요</span>'}</dd>
           ${h.area ? `<dt>동네</dt><dd>${H.esc(h.area)}</dd>` : ''}
           ${h.addr ? `<dt>주소</dt><dd>${H.esc(h.addr)}</dd>` : ''}
           ${h.solo_seats ? `<dt>1인 좌석</dt><dd>${H.esc(h.solo_seats)}</dd>` : ''}
           ${h.link ? `<dt>채널</dt><dd><a href="${H.esc(h.link)}" target="_blank" rel="noopener nofollow">${H.esc(h.link)}</a></dd>` : ''}
         </dl>
-        <p class="ad-note"><b>혼자 오는 손님 안내</b>${H.esc(h.solo_note)}</p>
+        <p class="ad-note"><b>혼자 오는 손님 안내</b>${h.solo_note ? H.esc(h.solo_note) : '<span class="muted">아직 적지 않음 (인증 후 호스트센터에서 작성)</span>'}</p>
         ${h.message ? `<p class="ad-note muted"><b>하고 싶은 말</b>${H.esc(h.message)}</p>` : ''}
         ${h.admin_memo ? `<p class="ad-memo">메모: ${H.esc(h.admin_memo)}</p>` : ''}
         ${h.status === 'verified' ? `
@@ -363,7 +364,7 @@
         </div>` : ''}
         <div class="ad-card-f">
           <a class="btn ghost sm" href="https://map.naver.com/p/search/${encodeURIComponent((h.space_name || '') + ' ' + (h.area || ''))}" target="_blank" rel="noopener">지도 확인</a>
-          <a class="btn ghost sm" href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${H.esc((h.biz_no || '').replace(/\D/g, ''))}" target="_blank" rel="noopener">사업자 조회</a>
+          ${h.biz_no ? `<a class="btn ghost sm" href="https://www.ftc.go.kr/bizCommPop.do?wrkr_no=${H.esc((h.biz_no || '').replace(/\D/g, ''))}" target="_blank" rel="noopener">사업자 조회</a>` : ''}
           <button class="btn ghost sm" data-host-json>spaces.json 조각 복사</button>
           <span class="sp"></span>
           ${h.status !== 'reviewing' ? '<button class="btn ghost sm" data-hs="reviewing">확인 중</button>' : ''}
@@ -425,7 +426,8 @@
           `호스트센터: https://honplace.com/host/center`,
           `호스트 키: ${k}`,
           ``,
-          `호스트센터에서는 공간 페이지에 실리는 ‘호스트 안내’를 직접 고치고, 손님이 남긴 후기에 답글을 달 수 있습니다.`,
+          `호스트센터에서는 공간 페이지에 실리는 ‘호스트 안내’와 사진을 직접 올리고, 손님이 남긴 후기에 답글을 달 수 있습니다.`,
+          `최근 30일 동안 페이지가 얼마나 열렸는지 확인하고, 매장에 둘 안내 카드도 인쇄하실 수 있습니다.`,
           `키는 비밀번호와 같으니 다른 사람과 공유하지 말아 주세요. 분실하면 이 메일로 회신해 주시면 재발급해 드립니다.`,
           ``,
           `혼플 드림`
@@ -686,6 +688,7 @@
       if (tab === 'home') setBody(await viewHome());
       else if (tab === 'kpi') await window.HPKPI.mount(H.qs('[data-body]'), api);
       else if (tab === 'photos') await window.HPPHOTOS.mount(H.qs('[data-body]'), api, post);
+      else if (tab === 'sns') await window.HPSNS.mount(H.qs('[data-body]'));
       else if (tab === 'posts') { setBody(await viewPosts(false)); bindPosts(); }
       else if (tab === 'reported') { setBody(await viewPosts(true)); bindPosts(); }
       else if (tab === 'subs') { setBody(await viewSubs()); bindSubs(); }

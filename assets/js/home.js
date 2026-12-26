@@ -124,6 +124,13 @@
     }
   } catch { /* 정적 카드 그대로 */ }
 
+  /* ── 오늘의 질문: 빌드한 날이 아니라 오늘 날짜의 질문으로 ── */
+  const tq = H.qs('[data-today-q-text]');
+  if (tq) fetch('/data/prompts.json', { cache: 'no-cache' }).then((r) => r.json()).then(({ prompts }) => {
+    const d = new Date(); const doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+    if (prompts[doy % prompts.length]) tq.textContent = prompts[doy % prompts.length];
+  }).catch(() => {});
+
   /* ── 최근 이야기 ───────────────────────── */
   const feedEl = H.qs('[data-home-feed]');
   if (feedEl) try {

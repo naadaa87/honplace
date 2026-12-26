@@ -9,14 +9,50 @@
     q: url.searchParams.get('q') || '',
     saved: url.searchParams.get('saved') || ''
   };
+  /* 공유받은 목록: /spaces?list=id1,id2 … 로 들어오면 그 곳들만 보여 줍니다 */
+  const known = new Set(spaces.map((s) => s.id));
+  const shared = (url.searchParams.get('list') || '').split(',').map((x) => x.trim()).filter((x) => known.has(x)).slice(0, 60);
   /* 플레이스 페이지에서 '가고 싶어요'로 저장한 곳 (이 기기에만 있음) */
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem('hp_liked') || '[]'); } catch { saved = []; }
   const savedRow = H.qs('[data-f-saved]');
-  if (savedRow && (saved.length || state.saved)) {
+  const paintSavedRow = () => {
+    if (!savedRow || !(saved.length || state.saved)) return;
     savedRow.classList.remove('hide');
     H.qs('[data-saved-n]', savedRow).textContent = saved.length;
+  };
+  paintSavedRow();
+
+  /* 저장한 곳 공유 · 공유받은 목록 안내 */
+  const shareBox = H.qs('[data-listshare]');
+  function paintShare() {
+    if (!shareBox) return;
+    if (shared.length) {
+      const fresh = shared.filter((x) => !saved.includes(x));
+      shareBox.innerHTML = `<p><b>공유받은 목록 ${shared.length}곳</b>누군가 혼자 가기 좋았던 곳을 골라 보냈습니다.</p>
+        <div class="ls-b">${fresh.length ? `<button type="button" class="btn sm" data-ls-keep>내 ‘가고 싶어요’에 담기</button>` : '<span class="small muted">모두 내 목록에 담겨 있어요</span>'}<a class="btn ghost sm" href="/spaces">전체 목록 보기</a></div>`;
+      shareBox.classList.remove('hide');
+    } else if (state.saved && saved.length) {
+      shareBox.innerHTML = `<p><b>저장한 곳 ${saved.length}곳</b>이 목록을 링크 하나로 보낼 수 있습니다. 받는 사람은 가입 없이 바로 볼 수 있어요.</p>
+        <div class="ls-b"><button type="button" class="btn sm" data-ls-share>목록 링크 보내기</button></div>`;
+      shareBox.classList.remove('hide');
+    } else { shareBox.classList.add('hide'); shareBox.innerHTML = ''; }
   }
+  shareBox?.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-ls-share]')) {
+      const link = location.origin + '/spaces?list=' + saved.slice(0, 60).join(',');
+      H.track('share', 'saved-list');
+      if (navigator.share) { try { await navigator.share({ title: '혼자 가기 좋은 곳 — 혼플', text: `혼자 가려고 담아 둔 곳 ${saved.length}곳`, url: link }); } catch { /* 취소 */ } return; }
+      try { await navigator.clipboard.writeText(link); H.toast('목록 링크를 복사했습니다'); } catch { prompt('아래 주소를 복사해 주세요', link); }
+    }
+    if (e.target.closest('[data-ls-keep]')) {
+      saved = [...new Set([...saved, ...shared])];
+      try { localStorage.setItem('hp_liked', JSON.stringify(saved)); } catch { /* */ }
+      H.track('cta', 'shared-list-keep');
+      H.toast('내 목록에 담았습니다');
+      paintSavedRow(); paintShare();
+    }
+  });
 
   const catRow = H.qs('[data-f-cat]');
   catRow.innerHTML = `<button class="chip" data-k="cat" data-v="">전체</button>` +
@@ -51,9 +87,9 @@
   const order = (a, b) => (view === 'card' ? Number(!!covers[b.id]) - Number(!!covers[a.id]) : 0) || b.solo - a.solo || a.name.localeCompare(b.name, 'ko');
 
   function apply() {
-    if (first && view === 'card' && !state.cat && !state.talk && !state.time && !state.q && !state.saved) { first = false; paint(); return; }
+    if (first && view === 'card' && !state.cat && !state.talk && !state.time && !state.q && !state.saved && !shared.length) { first = false; paint(); return; }
     first = false;
-    let r = spaces.slice();
+    let r = shared.length ? spaces.filter((s) => shared.includes(s.id)) : spaces.slice();
     if (state.cat) r = r.filter((s) => s.cat === state.cat);
     if (state.talk === '0') r = r.filter((s) => s.talk === 0);
     if (state.talk === '1') r = r.filter((s) => s.talk === 1);
@@ -66,7 +102,9 @@
       r = r.filter((s) => [s.name, s.area, s.intro, ...(s.tags || [])].join(' ').toLowerCase().includes(q));
     }
     r.sort(order);
-    count.textContent = r.length ? `${r.length}곳` : '';
+    const nType = r.filter((s) => s.kind === 'type').length;
+    count.textContent = !r.length ? '' : nType && nType < r.length ? `플레이스 ${r.length - nType}곳 · 유형 ${nType}개` : nType ? `유형 ${nType}개` : `${r.length}곳`;
+    paintShare();
     if (!r.length && state.saved && !saved.length) {
       list.innerHTML = `<div class="empty"><b>아직 저장한 곳이 없어요</b>플레이스 페이지에서 ‘가고 싶어요’를 누르면 이 기기에 저장되고 여기 모입니다.</div>`;
       count.textContent = '';
@@ -81,6 +119,7 @@
       : H.sheetHead() + `<div class="sheet">${r.map((s) => H.spaceRow(s, { cat: !state.cat })).join('')}</div>`;
     const p = new URLSearchParams();
     Object.entries(state).forEach(([k, v]) => v && p.set(k, v));
+    if (shared.length) p.set('list', shared.join(','));
     history.replaceState(null, '', location.pathname + (p.toString() ? '?' + p : ''));
     paint();
   }

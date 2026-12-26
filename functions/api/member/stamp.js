@@ -2,7 +2,7 @@
    GET  /api/member/stamp?space=ID   → { stamped, tip, canTip, level }
    POST /api/member/stamp { space_id, on }  도장 찍기(on=true) / 지우기(on=false, 포인트는 남음) */
 import { json, bad, now } from '../_util.js';
-import { memberFromRequest, needLogin, spaceMap, stampMeta, award, refreshLevel, rules } from '../_member.js';
+import { memberFromRequest, needLogin, spaceMap, stampMeta, award, refreshLevel, rules, tipFrom } from '../_member.js';
 
 const SPACE = /^[a-z0-9-]{2,60}$/;
 
@@ -13,7 +13,7 @@ export async function onRequestGet({ request, env }) {
   if (!SPACE.test(id)) return bad('잘못된 요청입니다');
   const s = await env.DB.prepare('SELECT created_at FROM mstamps WHERE member_id = ? AND space_id = ?').bind(m.id, id).first();
   const t = await env.DB.prepare('SELECT id, body, hidden FROM mtips WHERE member_id = ? AND space_id = ?').bind(m.id, id).first();
-  return json({ member: true, stamped: !!s, at: s?.created_at || null, tip: t || null, level: m.level, canTip: !!s && m.level >= 3 });
+  return json({ member: true, stamped: !!s, at: s?.created_at || null, tip: t || null, level: m.level, canTip: !!s && m.level >= await tipFrom(env, request) });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -42,5 +42,5 @@ export async function onRequestPost({ request, env }) {
   const R = await rules(env, request);
   const lvName = (R.levels.find((x) => x.lv === m.level) || {}).name;
   const levelUp = gained.find((g) => g.levelUp)?.levelUp || up;
-  return json({ ok: true, stamped: b.on !== false, stamps: m.stamps, level: m.level, levelName: lvName, gained, levelUp, canTip: b.on !== false && m.level >= 3 });
+  return json({ ok: true, stamped: b.on !== false, stamps: m.stamps, level: m.level, levelName: lvName, gained, levelUp, canTip: b.on !== false && m.level >= (R.tipFrom || 3) });
 }

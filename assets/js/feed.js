@@ -10,7 +10,9 @@
       const on = H.api.reacted(p.id, type);
       return `<button class="react${on ? ' on' : ''}" data-act="react" data-type="${type}" data-id="${H.esc(p.id)}" aria-pressed="${on}">${label} <em>${p[type] || 0}</em></button>`;
     };
-    const sign = `<div class="sign"><b>— ${H.esc(p.nickname)}</b>${H.lvBadge(p.lv)}<span>${H.fmtTime(p.created_at)}</span><span class="cat">${H.CAT_LABEL[p.category] || ''}</span>${p.space_id ? `<a class="space-link" href="/place/${encodeURIComponent(p.space_id)}">${H.icon('i-pin')}${H.esc(p.space_name || p.space_id)}</a>` : ''}</div>`;
+    /* 서비스를 열 때 운영자가 올려 둔 글(id가 seed-로 시작)은 실제 이용자 글과 구분해 보여 줍니다 */
+    const sample = /^seed-/.test(String(p.id)) ? '<span class="sample-tag" title="혼플을 열 때 운영자가 올려 둔 예시 글입니다">예시 글</span>' : '';
+    const sign = `<div class="sign"><b>— ${H.esc(p.nickname)}</b>${sample}${H.lvBadge(p.lv)}<span>${H.fmtTime(p.created_at)}</span><span class="cat">${H.CAT_LABEL[p.category] || ''}</span>${p.space_id ? `<a class="space-link" href="/place/${encodeURIComponent(p.space_id)}">${H.icon('i-pin')}${H.esc(p.space_name || p.space_id)}</a>` : ''}</div>`;
     if (compact) {
       return `<article class="post compact" data-id="${H.esc(p.id)}">
         <p class="body">${H.esc(p.body)}</p>

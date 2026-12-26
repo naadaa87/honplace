@@ -162,7 +162,7 @@
       </div>`;
       const h1 = H.qs('.sp-head h1');
       if (h1 && !h1.querySelector('.hb-badge')) h1.insertAdjacentHTML('beforeend', `<span class="hb-badge" title="운영자가 확인한 호스트">${H.icon('i-check')}호스트 확인</span>`);
-      const cta = H.qs('[data-host-cta]'); if (cta) cta.remove();
+      H.qsa('[data-host-cta]').forEach((el) => el.remove());
     } catch { /* 안내가 없으면 정적 본문 그대로 */ }
   })();
 
@@ -181,5 +181,16 @@
     onPosted: load
   });
   Feed.bind(fEl);
+
+  /* 후기 첫 문장 도우미 — 누르면 작성기에 말머리를 넣어 줍니다 */
+  H.qs('[data-starters]')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-start]'); if (!b) return;
+    const ta = cEl.querySelector('textarea'); if (!ta) return;
+    const v = ta.value;
+    ta.value = (v && !/\n$/.test(v) ? v + '\n' : v) + b.dataset.start;
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.dispatchEvent(new Event('input'));
+    H.track('cta', 'review-starter');
+  });
   await load();
 })();

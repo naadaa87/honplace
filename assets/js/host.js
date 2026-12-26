@@ -58,6 +58,51 @@
     matchEl.textContent = '';
   });
 
+  /* ── 플레이스 페이지에서 넘어왔으면(/host?space=id) 그 공간으로 미리 맞춰 둡니다 ── */
+  function pick(s, scroll) {
+    idInput.value = s.id;
+    nameInput.value = s.name;
+    const cat = form.querySelector('[name=cat]');
+    const area = form.querySelector('[name=area]');
+    const addr = form.querySelector('[name=addr]');
+    if (cat && s.cat) cat.value = s.cat;
+    if (area) area.value = s.area || '';
+    if (addr) addr.value = s.addr || '';
+    matchEl.innerHTML = `<span class="ok-line">‘${H.esc(s.name)}’ 페이지와 연결해서 접수합니다.</span> <button type="button" class="link-btn" data-clear>해제</button>`;
+    if (scroll) { H.qs('#form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => form.querySelector('[name=email]')?.focus({ preventScroll: true }), 500); }
+  }
+  const pre = spaces.find((x) => x.id === H.param('space') && x.kind === 'place');
+  if (pre) pick(pre, false);
+
+  /* ── 내 공간 찾기 ── */
+  const findBox = H.qs('[data-host-find]');
+  if (findBox) {
+    const q = H.qs('[data-hf-q]', findBox);
+    const res = H.qs('[data-hf-res]', findBox);
+    const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, '');
+    let ft, lastLog = '';
+    const run = () => {
+      const v = norm(q.value);
+      if (v.length < 2) { res.innerHTML = ''; return; }
+      const hit = spaces.filter((s) => s.kind === 'place' && norm(s.name).includes(v)).slice(0, 5);
+      if (v !== lastLog) { lastLog = v; H.track('cta', hit.length ? 'host-find-hit' : 'host-find-miss'); }
+      res.innerHTML = hit.length
+        ? `<ul>${hit.map((s) => `<li><div><b>${H.esc(s.name)}</b><span>${H.esc(s.area)}</span></div><div class="hf-b"><a class="btn ghost sm" href="/place/${encodeURIComponent(s.id)}" target="_blank" rel="noopener">페이지 보기</a><button type="button" class="btn sm" data-hf-pick="${H.esc(s.id)}">이 공간으로 신청</button></div></li>`).join('')}</ul>`
+        : `<p class="hf-none">아직 혼플에 없는 곳입니다. 신청해 주시면 확인한 뒤 새로 등록해 드립니다. <button type="button" class="link-btn" data-hf-new>새 공간으로 신청하기</button></p>`;
+    };
+    q.addEventListener('input', () => { clearTimeout(ft); ft = setTimeout(run, 200); });
+    res.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-hf-pick]');
+      if (b) { const s = spaces.find((x) => x.id === b.dataset.hfPick); if (s) pick(s, true); return; }
+      if (e.target.closest('[data-hf-new]')) {
+        idInput.value = ''; matchEl.textContent = '';
+        nameInput.value = q.value.trim();
+        H.qs('#form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => form.querySelector('[name=email]')?.focus({ preventScroll: true }), 500);
+      }
+    });
+  }
+
   /* ── 제출 ── */
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -76,9 +121,19 @@
 
     const data = Object.fromEntries(new FormData(form).entries());
     delete data.space_q;
+    /* 사업자등록번호는 선택이지만, 적었다면 열 자리인지 먼저 봅니다 (접힌 칸에 있어 서버 오류만으로는 찾기 어렵습니다) */
+    const bizDigits = String(data.biz_no || '').replace(/\D/g, '');
+    if (bizDigits && bizDigits.length !== 10) {
+      const more = form.querySelector('details.more'); if (more) more.open = true;
+      errEl.textContent = '사업자등록번호는 열 자리입니다. 잘 모르시면 비워 두셔도 됩니다.';
+      errEl.classList.remove('hide');
+      btn.disabled = false; btn.textContent = '신청 보내기';
+      bizInput.focus();
+      return;
+    }
 
     try {
-      const live = await H.api.ready();
+      const live = await H.api.mustSend();
       if (live) {
         const r = await fetch('/api/host', {
           method: 'POST',
@@ -100,6 +155,7 @@
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.remove('hide');
+      if (/사업자/.test(err.message)) { const more = form.querySelector('details.more'); if (more) more.open = true; }
       btn.disabled = false;
       btn.textContent = '신청 보내기';
     }

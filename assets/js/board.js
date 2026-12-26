@@ -62,6 +62,8 @@
       form.body.dispatchEvent(new Event('input'));
       comp.scrollIntoView({ behavior: 'smooth', block: 'center' });
     };
+    /* 홈의 '이 질문에 답하기'로 들어왔으면 바로 작성기를 채워 둡니다 */
+    if (H.param('answer')) setTimeout(() => btn.onclick(), 400);
   }
 
   /* 이번 주 다녀온 곳 — 후기가 달린 플레이스 (DB가 있을 때만) */

@@ -15,6 +15,12 @@ const AV = (rel) => {
   return `/assets/${rel}${v ? `?v=${v}` : ''}`;
 };
 
+const ogFor = (p) => {
+  if (!p || p === '/') return '';
+  const rel = `og/${String(p).replace(/^\//, '').replace(/\//g, '-')}.jpg`;
+  return fs.existsSync(new URL(rel, ASSET_ROOT)) ? `${SITE}${AV(rel)}` : '';
+};
+
 /* 사이트의 정식 주소. canonical·og:url·sitemap·rss·JSON-LD 가 모두 이 값을 씁니다.
    주소를 바꿀 때는 이 한 줄만 고치고 `node tools/build.mjs` 를 실행하면
    전 페이지에 반영됩니다. 끝에 슬래시를 붙이지 않습니다.
@@ -126,7 +132,8 @@ export function shell(o) {
   const isHome = o.path === '/';
   const fullTitle = isHome ? `${BRAND} — ${TAGLINE}` : `${o.title} | ${BRAND}`;
   const url = SITE + o.path;
-  const ogImage = o.ogImage || SITE + '/assets/img/og.png';
+  /* 공유 미리보기 그림: 페이지가 따로 정한 것 → tools/og.mjs 가 만들어 둔 것(assets/og/) → 기본 그림 순서 */
+  const ogImage = o.ogImage || ogFor(o.path) || SITE + '/assets/img/og.png';
   const lastmod = stamp(o.path, o.title, o.desc, o.body);
   pageLog.push({ path: o.path, lastmod, noIndex: !!o.noIndex, title: o.title, desc: o.desc, sitemap: o.sitemap });
   const V = SEO.verify || {};
